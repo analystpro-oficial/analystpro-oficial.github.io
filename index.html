@@ -17,6 +17,284 @@
         }
       }
     };
+
+    let chartCarteiraAnos = null;
+    let horizonteCarteiraAnosAtual = '1A';
+
+    function registrarSnapshotCotacoesHistoricas() {
+      const historico = JSON.parse(localStorage.getItem('historico_cotacoes_anos') || '{}');
+      const hojeISO = new Date().toISOString().slice(0, 10);
+
+      carteiraAtivos.forEach(ativo => {
+        const tk = String(ativo.ticker || '').toUpperCase().trim();
+        const preco = Number(ativo.precoAtual) || 0;
+        if (!tk || preco <= 0) return;
+
+        if (!historico[tk]) historico[tk] = {};
+        historico[tk][hojeISO] = preco;
+
+        if (Array.isArray(ativo.operacoes)) {
+          ativo.operacoes.forEach(op => {
+            const ts = converterDataCompraParaTimestamp(op.data);
+            if (ts > 0) {
+              const dtISO = new Date(ts).toISOString().slice(0, 10);
+              const totalOp = obterTotalOperacao(op);
+              const unit = (Number(op.qtd) || 0) > 0 ? (totalOp / Number(op.qtd)) : (Number(op.preco) || 0);
+              if (unit > 0 && !historico[tk][dtISO]) {
+                historico[tk][dtISO] = Number(unit.toFixed(4));
+              }
+            }
+          });
+        }
+      });
+
+      localStorage.setItem('historico_cotacoes_anos', JSON.stringify(historico));
+      return historico;
+    }
+
+    function atualizarSelectAtivosCarteiraAnos() {
+      const select = document.getElementById('filtroAtivoCarteiraAnos');
+      if (!select) return;
+      const atual = select.value || 'TODAS';
+      const tickers = carteiraAtivos
+        .filter(a => (Number(a.qtd) || 0) > 0)
+        .map(a => String(a.ticker).toUpperCase().trim());
+
+      select.innerHTML = `<option value="TODAS">Todas as Ações (${tickers.length} ativos)</option>` +
+        tickers.map(tk => `<option value="${tk}">${tk}</option>`).join('');
+
+      if (atual === 'TODAS' || tickers.includes(atual)) {
+        select.value = atual;
+      } else {
+        select.value = 'TODAS';
+      }
+    }
+
+    function mudarHorizonteCarteiraAnos(horizonte) {
+      horizonteCarteiraAnosAtual = horizonte;
+      ['1A', '3A', '5A', 'MAX'].forEach(h => {
+        const btn = document.getElementById(`btn-anos-${h}`);
+        if (!btn) return;
+        if (h === horizonte) {
+          btn.className = 'px-3 py-1.5 bg-blue-600 text-white transition';
+        } else {
+          btn.className = 'px-3 py-1.5 hover:bg-blue-600 hover:text-white transition';
+        }
+      });
+      renderizarGraficoCarteiraAnos();
+    }
+
+    function gerarSerieAnualCarteira(filtroTicker, horizonte) {
+      const historico = registrarSnapshotCotacoesHistoricas();
+      const ativosFiltrados = carteiraAtivos.filter(a => {
+        const tk = String(a.ticker || '').toUpperCase().trim();
+        return (Number(a.qtd) || 0) > 0 && (filtroTicker === 'TODAS' || tk === filtroTicker);
+      });
+
+      if (!ativosFiltrados.length) {
+        return { labels: [], patrimonio: [], investido: [] };
+      }
+
+      const hoje = new Date();
+      let mesesTotal = 12;
+      if (horizonte === '3A') mesesTotal = 36;
+      else if (horizonte === '5A') mesesTotal = 60;
+      else if (horizonte === 'MAX') {
+        let maisAntigo = new Date(hoje.getFullYear() - 5, hoje.getMonth(), 1).getTime();
+        ativosFiltrados.forEach(a => {
+          (a.operacoes || []).forEach(op => {
+            const ts = converterDataCompraParaTimestamp(op.data);
+            if (ts > 0 && ts < maisAntigo) maisAntigo = ts;
+          });
+        });
+        const diffMeses = Math.max(12, Math.ceil((hoje.getTime() - maisAntigo) / (1000 * 60 * 60 * 24 * 30.4375)));
+        mesesTotal = Math.min(diffMeses, 120);
+      }
+
+      const labels = [];
+      const seriePatrimonio = [];
+      const serieInvestido = [];
+
+      for (let i = mesesTotal; i >= 0; i--) {
+        const refDate = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const fimMes = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0, 23, 59, 59);
+        const fimMesISO = fimMes.toISOString().slice(0, 10);
+        const mesLabel = `${String(refDate.getMonth() + 1).padStart(2, '0')}/${refDate.getFullYear()}`;
+        labels.push(mesLabel);
+
+        let totalPatrimonioMes = 0;
+        let totalInvestidoMes = 0;
+
+        ativosFiltrados.forEach(ativo => {
+          const tk = String(ativo.ticker).toUpperCase().trim();
+          const qtdAtual = Number(ativo.qtd) || 0;
+          const pmAtual = Number(ativo.pm) || 0;
+          const precoHoje = Number(ativo.precoAtual) || pmAtual;
+
+          let qtdAcumulada = 0;
+          let custoAcumulado = 0;
+          let temDataReal = false;
+
+          (ativo.operacoes || []).forEach(op => {
+            const ts = converterDataCompraParaTimestamp(op.data);
+            if (ts > 0) {
+              temDataReal = true;
+              if (ts <= fimMes.getTime()) {
+                qtdAcumulada += Number(op.qtd) || 0;
+                custoAcumulado += obterTotalOperacao(op);
+              }
+            }
+          });
+
+          if (!temDataReal) {
+            qtdAcumulada = qtdAtual;
+            custoAcumulado = (ativo.operacoes || []).reduce((acc, op) => acc + obterTotalOperacao(op), 0) || (qtdAtual * pmAtual);
+          }
+
+          if (qtdAcumulada <= 0) return;
+
+          let precoRef = null;
+          const mapaDatas = historico[tk] || {};
+          const datasDisponiveis = Object.keys(mapaDatas).sort();
+          for (let d = datasDisponiveis.length - 1; d >= 0; d--) {
+            if (datasDisponiveis[d] <= fimMesISO) {
+              precoRef = Number(mapaDatas[datasDisponiveis[d]]);
+              break;
+            }
+          }
+
+          if (!precoRef || precoRef <= 0) {
+            const progresso = mesesTotal > 0 ? (mesesTotal - i) / mesesTotal : 1;
+            const precoBase = pmAtual > 0 ? pmAtual : precoHoje;
+            precoRef = precoBase + (precoHoje - precoBase) * progresso;
+          }
+
+          if (i === 0) {
+            precoRef = precoHoje;
+          }
+
+          totalPatrimonioMes += qtdAcumulada * precoRef;
+          totalInvestidoMes += custoAcumulado;
+        });
+
+        seriePatrimonio.push(Number(totalPatrimonioMes.toFixed(2)));
+        serieInvestido.push(Number(totalInvestidoMes.toFixed(2)));
+      }
+
+      return { labels, patrimonio: seriePatrimonio, investido: serieInvestido };
+    }
+
+    function renderizarGraficoCarteiraAnos() {
+      const canvas = document.getElementById('canvasGraficoCarteiraAnos');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      atualizarSelectAtivosCarteiraAnos();
+      const select = document.getElementById('filtroAtivoCarteiraAnos');
+      const filtroTicker = select ? select.value : 'TODAS';
+
+      const { labels, patrimonio, investido } = gerarSerieAnualCarteira(filtroTicker, horizonteCarteiraAnosAtual);
+
+      const primeiroVal = patrimonio.find(v => v > 0) || 0;
+      const ultimoVal = patrimonio.length ? patrimonio[patrimonio.length - 1] : 0;
+      const variacaoPct = primeiroVal > 0 ? ((ultimoVal - primeiroVal) / primeiroVal) * 100 : 0;
+
+      const elInicio = document.getElementById('kpiCarteiraAnosInicio');
+      const elAtual = document.getElementById('kpiCarteiraAnosAtual');
+      const elVar = document.getElementById('kpiCarteiraAnosVariacao');
+
+      if (elInicio) elInicio.innerText = `R$ ${formatarBRL(primeiroVal)}`;
+      if (elAtual) elAtual.innerText = `R$ ${formatarBRL(ultimoVal)}`;
+      if (elVar) {
+        const sinal = variacaoPct >= 0 ? '+' : '';
+        elVar.innerText = `${sinal}${variacaoPct.toFixed(2).replace('.', ',')}%`;
+        elVar.className = variacaoPct >= 0
+          ? 'text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5'
+          : 'text-sm font-bold text-red-500 mt-0.5';
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const corTexto = isDark ? '#94a3b8' : '#475569';
+      const corGrade = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.25)';
+
+      if (chartCarteiraAnos) {
+        chartCarteiraAnos.destroy();
+      }
+
+      chartCarteiraAnos = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: filtroTicker === 'TODAS' ? 'Patrimônio Consolidado (R$)' : `Valor em ${filtroTicker} (R$)`,
+              data: patrimonio,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.28,
+              pointRadius: 2.5,
+              pointHoverRadius: 5
+            },
+            {
+              label: 'Capital Investido (R$)',
+              data: investido,
+              borderColor: '#3b82f6',
+              backgroundColor: 'transparent',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              fill: false,
+              tension: 0.15,
+              pointRadius: 0,
+              pointHoverRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              display: true,
+              labels: {
+                color: corTexto,
+                usePointStyle: true
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: R$ ${formatarBRL(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                color: corTexto,
+                maxTicksLimit: 12
+              },
+              grid: {
+                color: corGrade
+              }
+            },
+            y: {
+              ticks: {
+                color: corTexto,
+                callback: (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+              },
+              grid: {
+                color: corGrade
+              }
+            }
+          }
+        }
+      });
+    }
+
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -45,7 +323,11 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
-          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.2</div>
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.3</div>
+          <p class="text-xs mt-1">Novo gráfico de evolução da carteira por anos (1A, 3A, 5A e MAX) abaixo da alocação setorial, contemplando todas as ações da carteira.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
+          <div class="font-bold text-gray-800 dark:text-white">V1.9.2</div>
           <p class="text-xs mt-1">Novo gráfico comparativo de proventos por ativo da carteira (por ano e por mês) com resumo individual de ações e dividendos acumulados.</p>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
@@ -221,7 +503,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.2
+          Versão V1.9.3
         </span>
       </div>
 
@@ -267,7 +549,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.2</span>
+              <span id="badgeVersaoHeader">Versão V1.9.3</span>
             </button>
           </div>
         </div>
@@ -644,6 +926,52 @@
           </div>
         </div>
 
+        <div id="blocoGraficoEvolucaoCarteiraAnos" class="p-5 border border-gray-200 dark:border-darkborder rounded-xl bg-gray-50 dark:bg-slate-900 space-y-4">
+          <div class="flex justify-between items-center flex-wrap gap-3">
+            <div>
+              <h4 class="font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                <i class="fa-solid fa-chart-area text-emerald-500"></i> Evolução da Carteira por Anos (Todas as Ações)
+              </h4>
+              <p id="subtituloGraficoCarteiraAnos" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Acompanhamento consolidado de todos os ativos da carteira ao longo dos anos (1A, 3A, 5A e MAX).
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="filtroAtivoCarteiraAnos" onchange="renderizarGraficoCarteiraAnos()" class="px-3 py-1.5 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg text-xs outline-none font-bold">
+                <option value="TODAS">Todas as Ações (Consolidado)</option>
+              </select>
+              <div class="flex bg-white dark:bg-slate-800 border border-gray-300 dark:border-darkborder rounded-lg overflow-hidden text-xs font-semibold">
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('1A')" id="btn-anos-1A" class="px-3 py-1.5 bg-blue-600 text-white transition">1A</button>
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('3A')" id="btn-anos-3A" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">3A</button>
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('5A')" id="btn-anos-5A" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">5A</button>
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('MAX')" id="btn-anos-MAX" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">MAX</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="resumoCarteiraAnosCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-white dark:bg-darkcard border border-gray-200 dark:border-darkborder">
+              <span class="text-gray-400 uppercase font-semibold">Valor Inicial do Período</span>
+              <div id="kpiCarteiraAnosInicio" class="text-sm font-bold text-gray-800 dark:text-white mt-0.5">R$ 0,00</div>
+            </div>
+            <div class="p-3 rounded-lg bg-white dark:bg-darkcard border border-gray-200 dark:border-darkborder">
+              <span class="text-gray-400 uppercase font-semibold">Valor Atual Consolidado</span>
+              <div id="kpiCarteiraAnosAtual" class="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5">R$ 0,00</div>
+            </div>
+            <div class="p-3 rounded-lg bg-white dark:bg-darkcard border border-gray-200 dark:border-darkborder">
+              <span class="text-gray-400 uppercase font-semibold">Variação no Horizonte</span>
+              <div id="kpiCarteiraAnosVariacao" class="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">+0,00%</div>
+            </div>
+          </div>
+
+          <div class="w-full h-72 rounded-lg border border-gray-200 dark:border-darkborder bg-white dark:bg-slate-950 p-3">
+            <canvas id="canvasGraficoCarteiraAnos"></canvas>
+          </div>
+          <p class="text-[11px] text-gray-400 text-center">
+            Baseado nas compras lançadas na carteira, histórico salvo localmente e cotações atuais (sem depender do limite de 3 meses da Brapi gratuita).
+          </p>
+        </div>
+
         <div class="pt-4 border-t border-gray-200 dark:border-darkborder">
           <h4 class="font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-3">
             <i class="fa-solid fa-book-open text-blue-600"></i> Glossário Rápido para o Investidor Iniciante
@@ -807,7 +1135,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.2";
+    let VERSAO_ATUAL = "1.9.3";
 
     async function carregarVersaoApp() {
       try {
@@ -1120,6 +1448,9 @@
       if (tvChart) {
         atualizarCoresGraficoTradingView();
       }
+      if (chartCarteiraAnos) {
+        renderizarGraficoCarteiraAnos();
+      }
     }
 
     function abrirModalChangelog() {
@@ -1339,6 +1670,7 @@
         setTimeout(() => {
           inicializarGraficoTradingView();
           carregarTabelaRetornos();
+          renderizarGraficoCarteiraAnos();
         }, 150);
       }
 
