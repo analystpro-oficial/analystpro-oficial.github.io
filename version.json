@@ -1,4 +1,4 @@
 {
-  "version": "1.9.1",
-  "releaseNotes": "Ordenação cronológica do histórico de compras por data (DD/MM/AAAA) da mais antiga para a mais recente."
+  "version": "1.9.2",
+  "releaseNotes": "Novo gráfico comparativo de proventos por ativo da carteira (por ano e por mês) com resumo individual de ações e dividendos acumulados."
 }
