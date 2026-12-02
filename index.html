@@ -45,6 +45,10 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.1</div>
+          <p class="text-xs mt-1">Ordenação cronológica do histórico de compras por data (DD/MM/AAAA) da mais antiga para a mais recente.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
           <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.0</div>
           <p class="text-xs mt-1">Agenda de Próximos Dividendos integrada à Brapi com filtro de eventos futuros e cálculo automático pelo saldo da carteira.</p>
         </div>
@@ -213,7 +217,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.0
+          Versão V1.9.1
         </span>
       </div>
 
@@ -259,7 +263,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.0</span>
+              <span id="badgeVersaoHeader">Versão V1.9.1</span>
             </button>
           </div>
         </div>
@@ -395,7 +399,7 @@
             <h3 class="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
               <i class="fa-solid fa-wallet text-blue-600 dark:text-blue-400"></i> Minha Carteira
             </h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Clique sobre o nome de uma ação para ver, editar ou excluir cada operação individual.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Clique sobre o nome de uma ação para ver, editar ou excluir cada operação individual (em ordem cronológica de compra).</p>
           </div>
           <div class="flex gap-2 flex-wrap">
             <button onclick="abrirModalOperacao()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-md font-medium text-sm flex items-center gap-1.5 transition">
@@ -774,7 +778,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.0";
+    let VERSAO_ATUAL = "1.9.1";
 
     async function carregarVersaoApp() {
       try {
@@ -782,7 +786,8 @@
         if (resposta.ok) {
           const dados = await resposta.json();
           if (dados && dados.version) {
-            VERSAO_ATUAL = dados.version;
+            const versaoLimpa = String(dados.version).replace(/^[\s\W]*v/i, '').trim();
+            if (versaoLimpa) VERSAO_ATUAL = versaoLimpa;
           }
         }
       } catch (e) {
@@ -816,6 +821,51 @@
       const m = String(hoje.getMonth() + 1).padStart(2, '0');
       const a = hoje.getFullYear();
       return `${d}/${m}/${a}`;
+    }
+
+    function converterDataCompraParaTimestamp(dataStr) {
+      if (!dataStr) return 0;
+      const str = String(dataStr).trim();
+      const matchBR = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (matchBR) {
+        const dia = Number(matchBR[1]);
+        const mes = Number(matchBR[2]);
+        const ano = Number(matchBR[3]);
+        const dataObj = new Date(ano, mes - 1, dia);
+        if (
+          dataObj.getFullYear() === ano &&
+          dataObj.getMonth() === mes - 1 &&
+          dataObj.getDate() === dia
+        ) {
+          return dataObj.getTime();
+        }
+      }
+      const matchISO = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (matchISO) {
+        const ano = Number(matchISO[1]);
+        const mes = Number(matchISO[2]);
+        const dia = Number(matchISO[3]);
+        return new Date(ano, mes - 1, dia).getTime();
+      }
+      const parsed = Date.parse(str);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function ordenarOperacoesCronologicamente(operacoes, ordem = 'asc') {
+      if (!Array.isArray(operacoes)) return [];
+      return operacoes
+        .map((op, idxOriginal) => ({
+          op,
+          idxOriginal,
+          ts: converterDataCompraParaTimestamp(op.data)
+        }))
+        .sort((a, b) => {
+          if (a.ts !== b.ts) {
+            return ordem === 'desc' ? b.ts - a.ts : a.ts - b.ts;
+          }
+          return a.idxOriginal - b.idxOriginal;
+        })
+        .map(item => item.op);
     }
 
     const CARTEIRA_PADRAO = [
@@ -862,6 +912,11 @@
               houveMigracao = true;
             }
           });
+          const ordenadas = ordenarOperacoesCronologicamente(ativo.operacoes, 'asc');
+          if (JSON.stringify(ordenadas) !== JSON.stringify(ativo.operacoes)) {
+            ativo.operacoes = ordenadas;
+            houveMigracao = true;
+          }
         }
       });
       if (houveMigracao) {
@@ -875,6 +930,7 @@
         ativo.pm = 0;
         return;
       }
+      ativo.operacoes = ordenarOperacoesCronologicamente(ativo.operacoes, 'asc');
       let totalQtd = 0;
       let totalCusto = 0;
       ativo.operacoes.forEach(op => {
@@ -2072,14 +2128,16 @@
     function renderizarTabelaHistoricoCompras(ativo) {
       const tbody = document.getElementById('tabelaHistoricoComprasAtivo');
       const resumo = document.getElementById('resumoModalHistorico');
-      const totalInvestido = Array.isArray(ativo.operacoes) && ativo.operacoes.length > 0
+      ativo.operacoes = ordenarOperacoesCronologicamente(ativo.operacoes || [], 'asc');
+
+      const totalInvestido = ativo.operacoes.length > 0
         ? ativo.operacoes.reduce((acc, op) => acc + obterTotalOperacao(op), 0)
         : (ativo.qtd * ativo.pm);
 
-      resumo.innerHTML = `Total consolidado: <b>${ativo.qtd} ações</b> • Preço Médio: <b>R$ ${ativo.pm.toFixed(2).replace('.', ',')}</b> • Investido: <b>R$ ${totalInvestido.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
+      resumo.innerHTML = `Total consolidado: <b>${ativo.qtd} ações</b> • Preço Médio: <b>R$ ${ativo.pm.toFixed(2).replace('.', ',')}</b> • Investido: <b>R$ ${totalInvestido.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> • <i>Ordem: mais antiga para a mais recente</i>`;
 
       tbody.innerHTML = '';
-      if (!ativo.operacoes || ativo.operacoes.length === 0) {
+      if (ativo.operacoes.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="py-4 px-3 text-center text-xs text-gray-400">Nenhuma compra registrada para este ativo.</td></tr>';
         return;
       }
@@ -2444,6 +2502,9 @@
 
       if (tickerPredefinido && indiceOperacao >= 0) {
         const ativo = carteiraAtivos.find(a => a.ticker === tickerPredefinido);
+        if (ativo && Array.isArray(ativo.operacoes)) {
+          ativo.operacoes = ordenarOperacoesCronologicamente(ativo.operacoes, 'asc');
+        }
         const op = ativo && Array.isArray(ativo.operacoes) ? ativo.operacoes[indiceOperacao] : null;
         if (!ativo || !op) return;
 
