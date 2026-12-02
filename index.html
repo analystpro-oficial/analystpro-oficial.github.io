@@ -323,7 +323,11 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
-          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.3</div>
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.4</div>
+          <p class="text-xs mt-1">Armazenamento 100% local (IndexedDB + localStorage) com backup completo em JSON (carteira, dividendos, radar, histórico e configurações) e login corrigido.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
+          <div class="font-bold text-gray-800 dark:text-white">V1.9.3</div>
           <p class="text-xs mt-1">Novo gráfico de evolução da carteira por anos (1A, 3A, 5A e MAX) abaixo da alocação setorial, contemplando todas as ações da carteira.</p>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
@@ -503,7 +507,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.3
+          Versão V1.9.4
         </span>
       </div>
 
@@ -549,7 +553,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.3</span>
+              <span id="badgeVersaoHeader">Versão V1.9.4</span>
             </button>
           </div>
         </div>
@@ -1135,7 +1139,98 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.3";
+    let VERSAO_ATUAL = "1.9.4";
+
+    // === MOTOR DE PERSISTÊNCIA 100% LOCAL (IndexedDB + localStorage) ===
+    const AnalystLocalDB = (() => {
+      const DB_NAME = 'AnalystProLocalDB';
+      const STORE_NAME = 'kv_store';
+      let dbPromise = null;
+
+      function abrirDB() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve) => {
+          if (!window.indexedDB) {
+            resolve(null);
+            return;
+          }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+        return dbPromise;
+      }
+
+      async function gravarIDB(chave, valor) {
+        try {
+          const db = await abrirDB();
+          if (!db) return;
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(valor, chave);
+        } catch (e) {}
+      }
+
+      async function lerIDB(chave) {
+        try {
+          const db = await abrirDB();
+          if (!db) return null;
+          return await new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(chave);
+            req.onsuccess = () => resolve(req.result ?? null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function sincronizarSnapshotCompleto() {
+        const snapshot = {
+          carteira_ativos: localStorage.getItem('carteira_ativos'),
+          dividendos_salvos: localStorage.getItem('dividendos_salvos'),
+          radar_personalizado: localStorage.getItem('radar_personalizado'),
+          historico_cotacoes_anos: localStorage.getItem('historico_cotacoes_anos'),
+          brapi_token: localStorage.getItem('brapi_token'),
+          app_senha: localStorage.getItem('app_senha'),
+          app_tema: localStorage.getItem('app_tema'),
+          app_email_recuperacao: localStorage.getItem('app_email_recuperacao'),
+          emailjs_config: localStorage.getItem('emailjs_config'),
+          atualizadoEm: new Date().toISOString()
+        };
+        await gravarIDB('snapshot_principal', snapshot);
+      }
+
+      async function restaurarSeLocalStorageVazio() {
+        const snap = await lerIDB('snapshot_principal');
+        if (!snap) {
+          await sincronizarSnapshotCompleto();
+          return false;
+        }
+        let restaurou = false;
+        const chaves = [
+          'carteira_ativos', 'dividendos_salvos', 'radar_personalizado',
+          'historico_cotacoes_anos', 'brapi_token', 'app_senha',
+          'app_tema', 'app_email_recuperacao', 'emailjs_config'
+        ];
+        chaves.forEach(k => {
+          if (!localStorage.getItem(k) && snap[k]) {
+            localStorage.setItem(k, snap[k]);
+            restaurou = true;
+          }
+        });
+        return restaurou;
+      }
+
+      return { sincronizarSnapshotCompleto, restaurarSeLocalStorageVazio };
+    })();
+
 
     async function carregarVersaoApp() {
       try {
@@ -1302,6 +1397,7 @@
 
     function salvarCarteira() {
       localStorage.setItem('carteira_ativos', JSON.stringify(carteiraAtivos));
+      AnalystLocalDB.sincronizarSnapshotCompleto();
       if (typeof renderizarGraficoProventosCarteira === 'function') {
         renderizarGraficoProventosCarteira();
       }
@@ -1389,7 +1485,15 @@
     let periodoGraficoAtual = '1M';
     let dadosOHLCVAtual = [];
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+      const restaurouLocal = await AnalystLocalDB.restaurarSeLocalStorageVazio();
+      if (restaurouLocal) {
+        carteiraAtivos = JSON.parse(localStorage.getItem('carteira_ativos')) || CARTEIRA_PADRAO;
+        tickersRadar = JSON.parse(localStorage.getItem('radar_personalizado')) || tickersRadar;
+        listaDividendos = JSON.parse(localStorage.getItem('dividendos_salvos')) || listaDividendos;
+        emailjsConfig = JSON.parse(localStorage.getItem('emailjs_config')) || emailjsConfig;
+      }
+      AnalystLocalDB.sincronizarSnapshotCompleto();
       normalizarHistoricoOperacoes();
       carregarVersaoApp();
       inicializarEmailJS();
@@ -1497,13 +1601,29 @@
       }, 3500);
     }
 
+    function obterSenhaLocalSegura() {
+      let salva = localStorage.getItem('app_senha');
+      const apenasNumeros = salva ? String(salva).replace(/\D/g, '').trim() : '';
+      if (!apenasNumeros) {
+        localStorage.setItem('app_senha', '123456');
+        return '123456';
+      }
+      if (apenasNumeros !== salva) {
+        localStorage.setItem('app_senha', apenasNumeros);
+      }
+      return apenasNumeros;
+    }
+
     function autenticar() {
-      const senhaInformada = document.getElementById('senhaAcesso').value;
-      const senhaSalva = localStorage.getItem('app_senha') || '123456';
-      if (senhaInformada === senhaSalva) {
+      const campo = document.getElementById('senhaAcesso');
+      const senhaInformada = String(campo ? campo.value : '').replace(/\D/g, '').trim();
+      const senhaSalva = obterSenhaLocalSegura();
+      if (senhaInformada && senhaInformada === senhaSalva) {
+        sessionStorage.setItem('analystpro_autenticado', '1');
         document.getElementById('telaLogin').classList.add('hidden');
         document.getElementById('appConteudo').classList.remove('hidden');
-        document.getElementById('senhaAcesso').value = '';
+        if (campo) campo.value = '';
+        AnalystLocalDB.sincronizarSnapshotCompleto();
         testarStatusBrapi();
         recalcularTotais();
         mostrarNotificacao("Acesso liberado com sucesso!", "sucesso");
@@ -1511,7 +1631,7 @@
           atualizarCotacoesBrapi(false);
         }, 800);
       } else {
-        mostrarNotificacao("Senha incorreta! Tente novamente.", "erro");
+        mostrarNotificacao("Senha incorreta! Tente novamente (padrão: 123456).", "erro");
       }
     }
 
@@ -1615,6 +1735,7 @@
       }
 
       localStorage.setItem('app_senha', novaSenha);
+      AnalystLocalDB.sincronizarSnapshotCompleto();
       codigoRecuperacaoAtual = null;
       mostrarNotificacao('Senha alterada com sucesso!', 'sucesso');
       fecharModalRecuperarSenha();
@@ -1694,6 +1815,7 @@
       const input = document.getElementById('brapiTokenInput');
       if (input && input.value.trim() !== "") {
         localStorage.setItem('brapi_token', input.value.trim());
+        AnalystLocalDB.sincronizarSnapshotCompleto();
         mostrarNotificacao("Token da Brapi salvo com sucesso!", "sucesso");
         testarStatusBrapi();
       } else {
@@ -1721,6 +1843,7 @@
       }
 
       localStorage.setItem('app_senha', novaSenha);
+      AnalystLocalDB.sincronizarSnapshotCompleto();
       mostrarNotificacao("Senha alterada com sucesso!", "sucesso");
       document.getElementById('senhaAtualInput').value = '';
       document.getElementById('novaSenhaInput').value = '';
@@ -2681,6 +2804,7 @@
       }
 
       localStorage.setItem('dividendos_salvos', JSON.stringify(listaDividendos));
+      AnalystLocalDB.sincronizarSnapshotCompleto();
       renderizarTabelaDividendos();
       fecharModalDividendo();
     }
@@ -2689,6 +2813,7 @@
       if (confirm("Tem certeza que deseja excluir este registro de provento?")) {
         listaDividendos.splice(index, 1);
         localStorage.setItem('dividendos_salvos', JSON.stringify(listaDividendos));
+      AnalystLocalDB.sincronizarSnapshotCompleto();
         renderizarTabelaDividendos();
         mostrarNotificacao("Provento removido.", "info");
       }
@@ -3267,14 +3392,29 @@
     }
 
     function exportarBackup() {
-      const blob = new Blob([JSON.stringify({ ativos: carteiraAtivos, dividendos: listaDividendos }, null, 2)], { type: 'application/json' });
+      const payloadBackup = {
+        versao: VERSAO_ATUAL,
+        exportadoEm: new Date().toISOString(),
+        ativos: carteiraAtivos,
+        dividendos: listaDividendos,
+        radar: tickersRadar,
+        historicoCotacoes: JSON.parse(localStorage.getItem('historico_cotacoes_anos') || '{}'),
+        configuracoes: {
+          brapiToken: localStorage.getItem('brapi_token') || '',
+          emailRecuperacao: localStorage.getItem('app_email_recuperacao') || '',
+          emailjs: emailjsConfig
+        }
+      };
+      const blob = new Blob([JSON.stringify(payloadBackup, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `analystpro_backup.json`;
+      const dataArquivo = new Date().toISOString().slice(0, 10);
+      a.download = `analystpro_backup_${dataArquivo}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      mostrarNotificacao("Backup baixado!", "sucesso");
+      AnalystLocalDB.sincronizarSnapshotCompleto();
+      mostrarNotificacao("Backup completo baixado!", "sucesso");
     }
 
     function importarBackup(event) {
@@ -3321,9 +3461,36 @@
           if (dados && Array.isArray(dados.dividendos)) {
             listaDividendos = dados.dividendos;
             localStorage.setItem('dividendos_salvos', JSON.stringify(listaDividendos));
+      AnalystLocalDB.sincronizarSnapshotCompleto();
             renderizarTabelaDividendos();
           }
-          mostrarNotificacao("Backup restaurado com sucesso!", "sucesso");
+          if (dados && Array.isArray(dados.radar)) {
+            tickersRadar = dados.radar;
+            localStorage.setItem('radar_personalizado', JSON.stringify(tickersRadar));
+            renderizarCardsRadar();
+          }
+          if (dados && dados.historicoCotacoes && typeof dados.historicoCotacoes === 'object') {
+            localStorage.setItem('historico_cotacoes_anos', JSON.stringify(dados.historicoCotacoes));
+          }
+          if (dados && dados.configuracoes) {
+            if (dados.configuracoes.brapiToken) {
+              localStorage.setItem('brapi_token', dados.configuracoes.brapiToken);
+              const inpToken = document.getElementById('brapiTokenInput');
+              if (inpToken) inpToken.value = dados.configuracoes.brapiToken;
+            }
+            if (dados.configuracoes.emailRecuperacao) {
+              localStorage.setItem('app_email_recuperacao', dados.configuracoes.emailRecuperacao);
+              const inpEmail = document.getElementById('emailRecuperacaoInput');
+              if (inpEmail) inpEmail.value = dados.configuracoes.emailRecuperacao;
+            }
+            if (dados.configuracoes.emailjs) {
+              emailjsConfig = dados.configuracoes.emailjs;
+              localStorage.setItem('emailjs_config', JSON.stringify(emailjsConfig));
+              inicializarEmailJS();
+            }
+          }
+          AnalystLocalDB.sincronizarSnapshotCompleto();
+          mostrarNotificacao("Backup completo restaurado com sucesso!", "sucesso");
         } catch (err) { mostrarNotificacao("Erro ao ler backup.", "erro"); }
       };
       reader.readAsText(file);
