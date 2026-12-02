@@ -1,4 +1,4 @@
 {
-  "version": "1.9.3",
-  "releaseNotes": "Novo gráfico de evolução da carteira por anos (1A, 3A, 5A e MAX) abaixo da alocação setorial, contemplando todas as ações da carteira."
+  "version": "1.9.4",
+  "releaseNotes": "Armazenamento 100% local (IndexedDB + localStorage) com backup completo em JSON (carteira, dividendos, radar, histórico e configurações) e login corrigido."
 }
