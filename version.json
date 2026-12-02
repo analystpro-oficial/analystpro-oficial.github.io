@@ -1,4 +1,4 @@
 {
-  "version": "1.9.2",
-  "releaseNotes": "Novo gráfico comparativo de proventos por ativo da carteira (por ano e por mês) com resumo individual de ações e dividendos acumulados."
+  "version": "1.9.3",
+  "releaseNotes": "Novo gráfico de evolução da carteira por anos (1A, 3A, 5A e MAX) abaixo da alocação setorial, contemplando todas as ações da carteira."
 }
