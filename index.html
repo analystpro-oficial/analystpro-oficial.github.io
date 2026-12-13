@@ -294,7 +294,6 @@
         }
       });
     }
-
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -338,7 +337,7 @@
           <div class="font-bold text-gray-800 dark:text-white">V1.9.1</div>
           <p class="text-xs mt-1">Ordenação cronológica do histórico de compras por data (DD/MM/AAAA) da mais antiga para a mais recente.</p>
         </div>
-        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
           <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.0</div>
           <p class="text-xs mt-1">Agenda de Próximos Dividendos integrada à Brapi com filtro de eventos futuros e cálculo automático pelo saldo da carteira.</p>
         </div>
@@ -1141,7 +1140,6 @@
   <script>
     let VERSAO_ATUAL = "1.9.4";
 
-    // === MOTOR DE PERSISTÊNCIA 100% LOCAL (IndexedDB + localStorage) ===
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
       const STORE_NAME = 'kv_store';
@@ -1230,7 +1228,6 @@
 
       return { sincronizarSnapshotCompleto, restaurarSeLocalStorageVazio };
     })();
-
 
     async function carregarVersaoApp() {
       try {
@@ -2813,7 +2810,7 @@
       if (confirm("Tem certeza que deseja excluir este registro de provento?")) {
         listaDividendos.splice(index, 1);
         localStorage.setItem('dividendos_salvos', JSON.stringify(listaDividendos));
-      AnalystLocalDB.sincronizarSnapshotCompleto();
+        AnalystLocalDB.sincronizarSnapshotCompleto();
         renderizarTabelaDividendos();
         mostrarNotificacao("Provento removido.", "info");
       }
@@ -3461,7 +3458,7 @@
           if (dados && Array.isArray(dados.dividendos)) {
             listaDividendos = dados.dividendos;
             localStorage.setItem('dividendos_salvos', JSON.stringify(listaDividendos));
-      AnalystLocalDB.sincronizarSnapshotCompleto();
+            AnalystLocalDB.sincronizarSnapshotCompleto();
             renderizarTabelaDividendos();
           }
           if (dados && Array.isArray(dados.radar)) {
