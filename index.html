@@ -18,8 +18,86 @@
       }
     };
 
+    const HISTORICO_INICIO_BOLSA = {
+      PETR4: [
+        { data: '2000-08-01', preco: 3.10 },
+        { data: '2005-01-01', preco: 7.45 },
+        { data: '2008-05-01', preco: 24.80 },
+        { data: '2010-01-01', preco: 19.60 },
+        { data: '2013-01-01', preco: 11.20 },
+        { data: '2016-01-01', preco: 6.40 },
+        { data: '2018-01-01', preco: 16.50 },
+        { data: '2020-03-01', preco: 12.10 },
+        { data: '2022-01-01', preco: 26.80 },
+        { data: '2024-01-01', preco: 37.10 },
+        { data: '2025-01-01', preco: 38.40 },
+        { data: '2026-01-01', preco: 41.20 }
+      ],
+      KLBN3: [
+        { data: '2014-01-01', preco: 1.45 },
+        { data: '2016-01-01', preco: 2.10 },
+        { data: '2018-01-01', preco: 2.65 },
+        { data: '2020-06-01', preco: 4.10 },
+        { data: '2021-06-01', preco: 5.20 },
+        { data: '2023-01-01', preco: 3.90 },
+        { data: '2024-06-01', preco: 4.15 },
+        { data: '2025-06-01', preco: 3.55 },
+        { data: '2026-01-01', preco: 3.20 }
+      ],
+      SAPR11: [
+        { data: '2013-01-01', preco: 4.20 },
+        { data: '2016-01-01', preco: 6.80 },
+        { data: '2019-12-01', preco: 27.50 },
+        { data: '2021-01-01', preco: 19.40 },
+        { data: '2022-06-01', preco: 16.90 },
+        { data: '2024-01-01', preco: 26.80 },
+        { data: '2025-06-01', preco: 29.90 },
+        { data: '2026-01-01', preco: 31.50 }
+      ],
+      BBSE3: [
+        { data: '2013-04-01', preco: 14.50 },
+        { data: '2016-01-01', preco: 22.10 },
+        { data: '2019-12-01', preco: 38.40 },
+        { data: '2021-01-01', preco: 23.80 },
+        { data: '2023-01-01', preco: 34.20 },
+        { data: '2024-06-01', preco: 33.60 },
+        { data: '2025-06-01', preco: 35.90 },
+        { data: '2026-01-01', preco: 36.80 }
+      ],
+      VALE3: [
+        { data: '2000-01-01', preco: 4.80 },
+        { data: '2007-05-01', preco: 29.50 },
+        { data: '2011-01-01', preco: 36.20 },
+        { data: '2016-01-01', preco: 11.40 },
+        { data: '2021-05-01', preco: 98.50 },
+        { data: '2023-01-01', preco: 88.20 },
+        { data: '2024-06-01', preco: 61.50 },
+        { data: '2025-06-01', preco: 56.40 },
+        { data: '2026-01-01', preco: 57.20 }
+      ],
+      TAEE11: [
+        { data: '2012-01-01', preco: 13.80 },
+        { data: '2016-01-01', preco: 18.90 },
+        { data: '2020-01-01', preco: 29.40 },
+        { data: '2022-04-01', preco: 42.10 },
+        { data: '2024-01-01', preco: 36.50 },
+        { data: '2025-06-01', preco: 35.80 },
+        { data: '2026-01-01', preco: 37.10 }
+      ],
+      BBAS3: [
+        { data: '2000-01-01', preco: 1.90 },
+        { data: '2009-01-01', preco: 11.20 },
+        { data: '2015-01-01', preco: 8.40 },
+        { data: '2019-12-01', preco: 26.80 },
+        { data: '2023-01-01', preco: 19.50 },
+        { data: '2024-06-01', preco: 27.40 },
+        { data: '2025-06-01', preco: 26.90 },
+        { data: '2026-01-01', preco: 25.80 }
+      ]
+    };
+
     let chartCarteiraAnos = null;
-    let horizonteCarteiraAnosAtual = '1A';
+    let horizonteCarteiraAnosAtual = 'MAX';
 
     function registrarSnapshotCotacoesHistoricas() {
       const historico = JSON.parse(localStorage.getItem('historico_cotacoes_anos') || '{}');
@@ -31,6 +109,11 @@
         if (!tk || preco <= 0) return;
 
         if (!historico[tk]) historico[tk] = {};
+        if (Array.isArray(HISTORICO_INICIO_BOLSA[tk])) {
+          HISTORICO_INICIO_BOLSA[tk].forEach(p => {
+            if (!historico[tk][p.data]) historico[tk][p.data] = Number(p.preco);
+          });
+        }
         historico[tk][hojeISO] = preco;
 
         if (Array.isArray(ativo.operacoes)) {
@@ -84,6 +167,58 @@
       renderizarGraficoCarteiraAnos();
     }
 
+    function obterTimestampInicioAtivoNaBolsa(tk, historico, ativosFiltrados) {
+      let menorTs = Infinity;
+      const baseBolsa = HISTORICO_INICIO_BOLSA[tk] || [];
+      baseBolsa.forEach(p => {
+        const ts = converterDataCompraParaTimestamp(p.data);
+        if (ts > 0 && ts < menorTs) menorTs = ts;
+      });
+      const mapaDatas = historico[tk] || {};
+      Object.keys(mapaDatas).forEach(dt => {
+        const ts = converterDataCompraParaTimestamp(dt);
+        if (ts > 0 && ts < menorTs) menorTs = ts;
+      });
+      ativosFiltrados.forEach(a => {
+        if (String(a.ticker || '').toUpperCase().trim() !== tk) return;
+        (a.operacoes || []).forEach(op => {
+          const ts = converterDataCompraParaTimestamp(op.data);
+          if (ts > 0 && ts < menorTs) menorTs = ts;
+        });
+      });
+      return menorTs === Infinity ? new Date(new Date().getFullYear() - 10, 0, 1).getTime() : menorTs;
+    }
+
+    function interpolarPrecoHistorico(datasOrdenadas, mapaDatas, fimMesISO, precoFallback) {
+      if (!datasOrdenadas.length) return precoFallback;
+      const primeiraData = datasOrdenadas[0];
+      const ultimaData = datasOrdenadas[datasOrdenadas.length - 1];
+      if (fimMesISO <= primeiraData) return Number(mapaDatas[primeiraData]);
+      if (fimMesISO >= ultimaData) return Number(mapaDatas[ultimaData]);
+
+      let esqData = primeiraData;
+      let dirData = ultimaData;
+      for (let i = 0; i < datasOrdenadas.length; i++) {
+        if (datasOrdenadas[i] <= fimMesISO) esqData = datasOrdenadas[i];
+        if (datasOrdenadas[i] >= fimMesISO) {
+          dirData = datasOrdenadas[i];
+          break;
+        }
+      }
+
+      const vEsq = Number(mapaDatas[esqData]);
+      const vDir = Number(mapaDatas[dirData]);
+      if (esqData === dirData || !Number.isFinite(vEsq) || !Number.isFinite(vDir)) {
+        return Number.isFinite(vEsq) ? vEsq : precoFallback;
+      }
+
+      const tEsq = new Date(esqData + 'T00:00:00').getTime();
+      const tDir = new Date(dirData + 'T00:00:00').getTime();
+      const tAlvo = new Date(fimMesISO + 'T00:00:00').getTime();
+      const proporcao = Math.max(0, Math.min(1, (tAlvo - tEsq) / Math.max(1, tDir - tEsq)));
+      return vEsq + (vDir - vEsq) * proporcao;
+    }
+
     function gerarSerieAnualCarteira(filtroTicker, horizonte) {
       const historico = registrarSnapshotCotacoesHistoricas();
       const ativosFiltrados = carteiraAtivos.filter(a => {
@@ -100,24 +235,24 @@
       if (horizonte === '3A') mesesTotal = 36;
       else if (horizonte === '5A') mesesTotal = 60;
       else if (horizonte === 'MAX') {
-        let maisAntigo = new Date(hoje.getFullYear() - 5, hoje.getMonth(), 1).getTime();
+        let maisAntigo = hoje.getTime();
         ativosFiltrados.forEach(a => {
-          (a.operacoes || []).forEach(op => {
-            const ts = converterDataCompraParaTimestamp(op.data);
-            if (ts > 0 && ts < maisAntigo) maisAntigo = ts;
-          });
+          const tk = String(a.ticker || '').toUpperCase().trim();
+          const tsAtivo = obterTimestampInicioAtivoNaBolsa(tk, historico, ativosFiltrados);
+          if (tsAtivo < maisAntigo) maisAntigo = tsAtivo;
         });
         const diffMeses = Math.max(12, Math.ceil((hoje.getTime() - maisAntigo) / (1000 * 60 * 60 * 24 * 30.4375)));
-        mesesTotal = Math.min(diffMeses, 120);
+        mesesTotal = Math.min(diffMeses, 360);
       }
 
+      const passoMeses = mesesTotal > 180 ? 3 : (mesesTotal > 96 ? 2 : 1);
       const labels = [];
       const seriePatrimonio = [];
       const serieInvestido = [];
 
-      for (let i = mesesTotal; i >= 0; i--) {
+      for (let i = mesesTotal; i >= 0; i -= passoMeses) {
         const refDate = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-        const fimMes = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0, 23, 59, 59);
+        const fimMes = i === 0 ? hoje : new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0, 23, 59, 59);
         const fimMesISO = fimMes.toISOString().slice(0, 10);
         const mesLabel = `${String(refDate.getMonth() + 1).padStart(2, '0')}/${refDate.getFullYear()}`;
         labels.push(mesLabel);
@@ -153,21 +288,9 @@
 
           if (qtdAcumulada <= 0) return;
 
-          let precoRef = null;
           const mapaDatas = historico[tk] || {};
           const datasDisponiveis = Object.keys(mapaDatas).sort();
-          for (let d = datasDisponiveis.length - 1; d >= 0; d--) {
-            if (datasDisponiveis[d] <= fimMesISO) {
-              precoRef = Number(mapaDatas[datasDisponiveis[d]]);
-              break;
-            }
-          }
-
-          if (!precoRef || precoRef <= 0) {
-            const progresso = mesesTotal > 0 ? (mesesTotal - i) / mesesTotal : 1;
-            const precoBase = pmAtual > 0 ? pmAtual : precoHoje;
-            precoRef = precoBase + (precoHoje - precoBase) * progresso;
-          }
+          let precoRef = interpolarPrecoHistorico(datasDisponiveis, mapaDatas, fimMesISO, precoHoje);
 
           if (i === 0) {
             precoRef = precoHoje;
@@ -944,10 +1067,10 @@
                 <option value="TODAS">Todas as Ações (Consolidado)</option>
               </select>
               <div class="flex bg-white dark:bg-slate-800 border border-gray-300 dark:border-darkborder rounded-lg overflow-hidden text-xs font-semibold">
-                <button type="button" onclick="mudarHorizonteCarteiraAnos('1A')" id="btn-anos-1A" class="px-3 py-1.5 bg-blue-600 text-white transition">1A</button>
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('1A')" id="btn-anos-1A" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">1A</button>
                 <button type="button" onclick="mudarHorizonteCarteiraAnos('3A')" id="btn-anos-3A" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">3A</button>
                 <button type="button" onclick="mudarHorizonteCarteiraAnos('5A')" id="btn-anos-5A" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">5A</button>
-                <button type="button" onclick="mudarHorizonteCarteiraAnos('MAX')" id="btn-anos-MAX" class="px-3 py-1.5 hover:bg-blue-600 hover:text-white transition">MAX</button>
+                <button type="button" onclick="mudarHorizonteCarteiraAnos('MAX')" id="btn-anos-MAX" class="px-3 py-1.5 bg-blue-600 text-white transition">MAX</button>
               </div>
             </div>
           </div>
