@@ -1,4 +1,4 @@
 {
-  "version": "1.9.5",
-  "releaseNotes": "Suporte a eventos corporativos (bonificação em ativos, fração em ativos e leilão de fração) na carteira, com recálculo automático de quantidade, Preço Médio e backup JSON."
+  "version": "1.9.6",
+  "releaseNotes": "Seletor de calendário estilo B3 (mês/ano + grade D S T Q Q S S) nos campos de data, incluindo Data do Evento."
 }
