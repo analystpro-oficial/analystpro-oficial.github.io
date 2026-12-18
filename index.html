@@ -445,7 +445,11 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
-          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.4</div>
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.5</div>
+          <p class="text-xs mt-1">Suporte a eventos corporativos (bonificação em ativos, fração em ativos e leilão de fração) na carteira, com recálculo automático de quantidade, Preço Médio e backup JSON.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
+          <div class="font-bold text-gray-800 dark:text-white">V1.9.4</div>
           <p class="text-xs mt-1">Armazenamento 100% local (IndexedDB + localStorage) com backup completo em JSON (carteira, dividendos, radar, histórico e configurações) e login corrigido.</p>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
@@ -484,6 +488,59 @@
       <button onclick="fecharModalChangelog()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg text-sm transition">
         Fechar
       </button>
+    </div>
+  </div>
+
+  
+  <div id="modalEventoCorporativo" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-100 dark:border-darkborder">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="tituloModalEvento" class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-gift text-amber-500"></i> Registrar Evento Corporativo
+        </h3>
+        <button onclick="fecharModalEventoCorporativo()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <input type="hidden" id="evTickerAtual">
+        <input type="hidden" id="evIndexEdicao" value="-1">
+        <div>
+          <label for="evTipo" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Tipo de Evento</label>
+          <select id="evTipo" onchange="atualizarHintEventoCorporativo()" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="bonus">Bonificação em Ativos (+Qtd)</option>
+            <option value="fraction_out">Fração em Ativos (-Qtd)</option>
+            <option value="fraction_auction">Leilão de Fração (Caixa / Sem Qtd)</option>
+          </select>
+          <p id="evHint" class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Adiciona ações bonificadas ao saldo e mantém o custo total (ajusta o Preço Médio).</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="evData" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data do Evento</label>
+            <input type="text" id="evData" placeholder="DD/MM/AAAA" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label for="evQtd" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Quantidade</label>
+            <input type="number" step="any" id="evQtd" placeholder="Ex: 21.3 ou 2.34" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <div>
+          <label for="evValor" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Valor / Custo Associado (R$)</label>
+          <input type="text" inputmode="numeric" id="evValor" oninput="formatarMoedaVirgula(this)" placeholder="0,00" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label for="evObs" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Observação (Opcional)</label>
+          <input type="text" id="evObs" placeholder="Ex: Bonificação B3 19/12/2025" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button onclick="fecharModalEventoCorporativo()" class="w-1/2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 font-medium py-2 rounded-lg text-sm transition">
+            Cancelar
+          </button>
+          <button onclick="salvarEventoCorporativo()" class="w-1/2 bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 rounded-lg text-sm transition">
+            Salvar Evento
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -564,10 +621,15 @@
         </table>
       </div>
 
-      <div class="flex justify-between items-center pt-1">
-        <button onclick="abrirModalNovaCompraParaAtivo()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition">
-          <i class="fa-solid fa-plus"></i> Adicionar Compra neste Ativo
-        </button>
+      <div class="flex justify-between items-center flex-wrap gap-2 pt-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="abrirModalNovaCompraParaAtivo()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-plus"></i> Adicionar Compra neste Ativo
+          </button>
+          <button onclick="abrirModalEventoCorporativo(document.getElementById('histTickerAtual').value, -1)" class="bg-amber-600 hover:bg-amber-700 text-white font-medium px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-gift"></i> Bonificação / Evento
+          </button>
+        </div>
         <button onclick="fecharModalHistoricoAtivo()" class="bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 font-medium px-4 py-2 rounded-lg text-xs transition">
           Fechar
         </button>
@@ -629,7 +691,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.4
+          Versão V1.9.5
         </span>
       </div>
 
@@ -675,7 +737,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.4</span>
+              <span id="badgeVersaoHeader">Versão V1.9.5</span>
             </button>
           </div>
         </div>
@@ -1261,7 +1323,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.4";
+    let VERSAO_ATUAL = "1.9.5";
 
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
@@ -1470,6 +1532,9 @@
     function normalizarHistoricoOperacoes() {
       let houveMigracao = false;
       carteiraAtivos.forEach(ativo => {
+        if (!Array.isArray(ativo.eventosCorporativos)) {
+          ativo.eventosCorporativos = [];
+        }
         if (!Array.isArray(ativo.operacoes) || ativo.operacoes.length === 0) {
           const qtd = Number(ativo.qtd) || 0;
           const pm = Number(ativo.pm) || 0;
@@ -1490,29 +1555,162 @@
             houveMigracao = true;
           }
         }
+        if (ativo.eventosCorporativos.length > 0) {
+          ativo.eventosCorporativos = ordenarOperacoesCronologicamente(ativo.eventosCorporativos, 'asc');
+          recalcularConsolidadoPorOperacoes(ativo);
+        }
       });
       if (houveMigracao) {
         salvarCarteira();
       }
     }
 
+    function obterDeltaEventoCorporativo(ev) {
+      const tipo = ev.tipo || 'bonus';
+      const qtd = Math.abs(Number(ev.qtd) || 0);
+      if (tipo === 'bonus') return qtd;
+      if (tipo === 'fraction_out') return -qtd;
+      return 0;
+    }
+
     function recalcularConsolidadoPorOperacoes(ativo) {
-      if (!Array.isArray(ativo.operacoes) || ativo.operacoes.length === 0) {
-        ativo.qtd = 0;
-        ativo.pm = 0;
-        return;
-      }
+      if (!Array.isArray(ativo.operacoes)) ativo.operacoes = [];
+      if (!Array.isArray(ativo.eventosCorporativos)) ativo.eventosCorporativos = [];
+
       ativo.operacoes = ordenarOperacoesCronologicamente(ativo.operacoes, 'asc');
-      let totalQtd = 0;
+      ativo.eventosCorporativos = ordenarOperacoesCronologicamente(ativo.eventosCorporativos, 'asc');
+
+      let totalQtdCompras = 0;
       let totalCusto = 0;
       ativo.operacoes.forEach(op => {
         const qtdOp = Number(op.qtd) || 0;
         const custoOp = obterTotalOperacao(op);
-        totalQtd += qtdOp;
+        totalQtdCompras += qtdOp;
         totalCusto += custoOp;
       });
-      ativo.qtd = totalQtd;
-      ativo.pm = totalQtd > 0 ? (totalCusto / totalQtd) : 0;
+
+      let deltaEventos = 0;
+      let custoEventos = 0;
+      ativo.eventosCorporativos.forEach(ev => {
+        deltaEventos += obterDeltaEventoCorporativo(ev);
+        if (ev.tipo === 'bonus') {
+          custoEventos += Number(ev.valor) || 0;
+        }
+      });
+
+      const totalQtdFinal = Math.max(0, Number((totalQtdCompras + deltaEventos).toFixed(6)));
+      const custoFinal = totalCusto + custoEventos;
+      ativo.qtd = totalQtdFinal;
+      ativo.pm = totalQtdFinal > 0 ? (custoFinal / totalQtdFinal) : 0;
+    }
+
+    function labelTipoEventoCorporativo(tipo) {
+      if (tipo === 'bonus') return 'Bonificação em Ativos';
+      if (tipo === 'fraction_out') return 'Fração em Ativos';
+      if (tipo === 'fraction_auction') return 'Leilão de Fração';
+      return 'Evento Corporativo';
+    }
+
+    function atualizarHintEventoCorporativo() {
+      const tipo = document.getElementById('evTipo')?.value;
+      const hint = document.getElementById('evHint');
+      if (!hint) return;
+      if (tipo === 'bonus') {
+        hint.textContent = 'Adiciona ações bonificadas ao saldo e mantém o custo total (ajusta o Preço Médio).';
+      } else if (tipo === 'fraction_out') {
+        hint.textContent = 'Subtrai fração de ações que foi para leilão (ex: -0,3 ou -0,34).';
+      } else {
+        hint.textContent = 'Registra o pagamento em dinheiro do leilão de fração (não altera quantidade de ações).';
+      }
+    }
+
+    function abrirModalEventoCorporativo(ticker, index = -1) {
+      const ativo = carteiraAtivos.find(a => a.ticker === ticker);
+      if (!ativo) return;
+      if (!Array.isArray(ativo.eventosCorporativos)) ativo.eventosCorporativos = [];
+
+      document.getElementById('evTickerAtual').value = ativo.ticker;
+      document.getElementById('evIndexEdicao').value = String(index);
+
+      if (index >= 0 && ativo.eventosCorporativos[index]) {
+        const ev = ativo.eventosCorporativos[index];
+        document.getElementById('tituloModalEvento').innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-500"></i> Editar Evento — ${ativo.ticker}`;
+        document.getElementById('evTipo').value = ev.tipo || 'bonus';
+        document.getElementById('evData').value = ev.data || obterDataHojeBR();
+        document.getElementById('evQtd').value = ev.qtd ?? '';
+        document.getElementById('evValor').value = ev.valor ? numeroParaInputVirgula(ev.valor) : '';
+        document.getElementById('evObs').value = ev.obs || '';
+      } else {
+        document.getElementById('tituloModalEvento').innerHTML = `<i class="fa-solid fa-gift text-amber-500"></i> Registrar Evento — ${ativo.ticker}`;
+        document.getElementById('evTipo').value = 'bonus';
+        document.getElementById('evData').value = obterDataHojeBR();
+        document.getElementById('evQtd').value = '';
+        document.getElementById('evValor').value = '';
+        document.getElementById('evObs').value = '';
+      }
+      atualizarHintEventoCorporativo();
+      document.getElementById('modalEventoCorporativo').classList.remove('hidden');
+    }
+
+    function fecharModalEventoCorporativo() {
+      document.getElementById('modalEventoCorporativo').classList.add('hidden');
+    }
+
+    function salvarEventoCorporativo() {
+      const ticker = document.getElementById('evTickerAtual').value;
+      const idx = parseInt(document.getElementById('evIndexEdicao').value, 10);
+      const tipo = document.getElementById('evTipo').value;
+      const data = document.getElementById('evData').value.trim() || obterDataHojeBR();
+      const qtd = parseFloat(document.getElementById('evQtd').value);
+      const valor = parseMoedaVirgula(document.getElementById('evValor').value) || 0;
+      const obs = document.getElementById('evObs').value.trim();
+
+      if (isNaN(qtd) || qtd <= 0) {
+        mostrarNotificacao("Informe uma quantidade válida maior que zero.", "aviso");
+        return;
+      }
+
+      const ativo = carteiraAtivos.find(a => a.ticker === ticker);
+      if (!ativo) return;
+      if (!Array.isArray(ativo.eventosCorporativos)) ativo.eventosCorporativos = [];
+
+      const novoEvento = {
+        tipo,
+        data,
+        qtd,
+        valor: Number(valor.toFixed(2)),
+        obs
+      };
+
+      if (idx >= 0 && ativo.eventosCorporativos[idx]) {
+        ativo.eventosCorporativos[idx] = novoEvento;
+        mostrarNotificacao(`Evento corporativo de ${ticker} atualizado!`, "sucesso");
+      } else {
+        ativo.eventosCorporativos.push(novoEvento);
+        mostrarNotificacao(`Evento corporativo registrado em ${ticker}!`, "sucesso");
+      }
+
+      recalcularConsolidadoPorOperacoes(ativo);
+      salvarCarteira();
+      renderizarTabelaCarteira();
+      recalcularTotais();
+      renderizarTabelaHistoricoCompras(ativo);
+      fecharModalEventoCorporativo();
+    }
+
+    function excluirEventoCorporativo(idx) {
+      const ticker = document.getElementById('histTickerAtual').value;
+      const ativo = carteiraAtivos.find(a => a.ticker === ticker);
+      if (!ativo || !Array.isArray(ativo.eventosCorporativos) || !ativo.eventosCorporativos[idx]) return;
+      if (!confirm("Deseja excluir este evento corporativo e recalcular a posição?")) return;
+
+      ativo.eventosCorporativos.splice(idx, 1);
+      recalcularConsolidadoPorOperacoes(ativo);
+      salvarCarteira();
+      renderizarTabelaCarteira();
+      recalcularTotais();
+      renderizarTabelaHistoricoCompras(ativo);
+      mostrarNotificacao(`Evento removido e posição de ${ticker} recalculada.`, "info");
     }
 
     function salvarCarteira() {
@@ -3021,12 +3219,34 @@
         tbody.innerHTML += `
           <tr class="border-b border-gray-100 dark:border-darkborder text-xs sm:text-sm">
             <td class="py-2.5 px-3 text-gray-700 dark:text-gray-300">${op.data || '-'}</td>
-            <td class="py-2.5 px-3 font-semibold text-gray-900 dark:text-white">${op.qtd}</td>
+            <td class="py-2.5 px-3 font-semibold text-gray-900 dark:text-white">Compra: ${op.qtd}</td>
             <td class="py-2.5 px-3 text-gray-700 dark:text-gray-300">R$ ${precoUnitario.toFixed(2).replace('.', ',')}</td>
             <td class="py-2.5 px-3 font-semibold text-emerald-600 dark:text-emerald-400">R$ ${totalCompra.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
             <td class="py-2.5 px-3 text-center space-x-2">
               <button onclick="abrirModalOperacao('${ativo.ticker}', ${idx})" class="text-blue-500 hover:text-blue-700" title="Editar esta compra"><i class="fa-solid fa-pen-to-square"></i></button>
               <button onclick="excluirCompraIndividual(${idx})" class="text-red-500 hover:text-red-700" title="Excluir esta compra"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>
+        `;
+      });
+
+      const eventos = Array.isArray(ativo.eventosCorporativos) ? ativo.eventosCorporativos : [];
+      eventos.forEach((ev, idx) => {
+        const delta = obterDeltaEventoCorporativo(ev);
+        const qtdLabel = ev.tipo === 'fraction_auction'
+          ? 'Leilão (0 qtd)'
+          : (delta >= 0 ? `+${delta}` : `${delta}`);
+        const corQtd = delta > 0 ? 'text-amber-500' : (delta < 0 ? 'text-rose-500' : 'text-gray-400');
+        const valNum = Number(ev.valor) || 0;
+        tbody.innerHTML += `
+          <tr class="border-b border-gray-100 dark:border-darkborder text-xs sm:text-sm bg-amber-50/40 dark:bg-amber-950/15">
+            <td class="py-2.5 px-3 text-gray-700 dark:text-gray-300">${ev.data || '-'}</td>
+            <td class="py-2.5 px-3 font-semibold ${corQtd}">${labelTipoEventoCorporativo(ev.tipo)} (${qtdLabel})</td>
+            <td class="py-2.5 px-3 text-gray-500 dark:text-gray-400">${ev.obs || 'Evento B3'}</td>
+            <td class="py-2.5 px-3 font-semibold text-amber-600 dark:text-amber-400">R$ ${valNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-center space-x-2">
+              <button onclick="abrirModalEventoCorporativo('${ativo.ticker}', ${idx})" class="text-blue-500 hover:text-blue-700" title="Editar este evento"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="excluirEventoCorporativo(${idx})" class="text-red-500 hover:text-red-700" title="Excluir este evento"><i class="fa-solid fa-trash"></i></button>
             </td>
           </tr>
         `;
@@ -3561,6 +3781,15 @@
                     return { data: o.data || 'Saldo Consolidado', qtd: oQtd, preco: oQtd > 0 ? (oTotal / oQtd) : oPreco, total: oTotal };
                   })
                 : [{ data: 'Saldo Consolidado', qtd: qtdNum, preco: pmNum, total: Number((qtdNum * pmNum).toFixed(2)) }];
+              const eventosImport = Array.isArray(a.eventosCorporativos)
+                ? a.eventosCorporativos.map(ev => ({
+                    tipo: ev.tipo || 'bonus',
+                    data: ev.data || '',
+                    qtd: paraNumero(ev.qtd),
+                    valor: paraNumero(ev.valor),
+                    obs: ev.obs || ''
+                  }))
+                : [];
               const novoAtivo = {
                 ticker: a.ticker,
                 qtd: qtdNum,
@@ -3569,7 +3798,8 @@
                 precoJusto: a.precoJusto !== undefined ? paraNumero(a.precoJusto) : null,
                 precoJustoEstimado: !!a.precoJustoEstimado,
                 variacao: paraNumero(a.variacao),
-                operacoes: ops
+                operacoes: ops,
+                eventosCorporativos: eventosImport
               };
               recalcularConsolidadoPorOperacoes(novoAtivo);
               return novoAtivo;
