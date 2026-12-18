@@ -1,4 +1,4 @@
 {
-  "version": "1.9.4",
-  "releaseNotes": "Armazenamento 100% local (IndexedDB + localStorage) com backup completo em JSON (carteira, dividendos, radar, histórico e configurações) e login corrigido."
+  "version": "1.9.5",
+  "releaseNotes": "Suporte a eventos corporativos (bonificação em ativos, fração em ativos e leilão de fração) na carteira, com recálculo automático de quantidade, Preço Médio e backup JSON."
 }
