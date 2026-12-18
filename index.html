@@ -445,7 +445,11 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
-          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.5</div>
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.6</div>
+          <p class="text-xs mt-1">Seletor de calendário estilo B3 (mês/ano + grade D S T Q Q S S) nos campos de data, incluindo Data do Evento.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
+          <div class="font-bold text-gray-800 dark:text-white">V1.9.5</div>
           <p class="text-xs mt-1">Suporte a eventos corporativos (bonificação em ativos, fração em ativos e leilão de fração) na carteira, com recálculo automático de quantidade, Preço Médio e backup JSON.</p>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-darkborder">
@@ -517,7 +521,12 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label for="evData" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data do Evento</label>
-            <input type="text" id="evData" placeholder="DD/MM/AAAA" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+            <div class="relative flex items-center">
+              <input type="text" id="evData" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+              <button type="button" onclick="abrirCalendarioB3('evData', this)" class="absolute right-2 text-amber-500 hover:text-amber-600 p-1" title="Abrir calendário">
+                <i class="fa-solid fa-calendar-days"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label for="evQtd" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Quantidade</label>
@@ -561,7 +570,12 @@
         </div>
         <div>
           <label for="opData" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data da Compra</label>
-          <input type="text" id="opData" placeholder="DD/MM/AAAA" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+          <div class="relative flex items-center">
+            <input type="text" id="opData" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+            <button type="button" onclick="abrirCalendarioB3('opData', this)" class="absolute right-2 text-emerald-500 hover:text-emerald-600 p-1" title="Abrir calendário">
+              <i class="fa-solid fa-calendar-days"></i>
+            </button>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -691,7 +705,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.5
+          Versão V1.9.6
         </span>
       </div>
 
@@ -737,7 +751,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.5</span>
+              <span id="badgeVersaoHeader">Versão V1.9.6</span>
             </button>
           </div>
         </div>
@@ -1299,11 +1313,21 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data Com</label>
-            <input type="text" id="divDataCom" placeholder="Ex: 15/12/2025" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="relative flex items-center">
+              <input type="text" id="divDataCom" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+              <button type="button" onclick="abrirCalendarioB3('divDataCom', this)" class="absolute right-2 text-emerald-500 hover:text-emerald-600 p-1" title="Abrir calendário">
+                <i class="fa-solid fa-calendar-days"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data Pagamento</label>
-            <input type="text" id="divDataPag" placeholder="Ex: 28/12/2025" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="relative flex items-center">
+              <input type="text" id="divDataPag" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+              <button type="button" onclick="abrirCalendarioB3('divDataPag', this)" class="absolute right-2 text-emerald-500 hover:text-emerald-600 p-1" title="Abrir calendário">
+                <i class="fa-solid fa-calendar-days"></i>
+              </button>
+            </div>
           </div>
         </div>
         <div>
@@ -1323,7 +1347,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.5";
+    let VERSAO_ATUAL = "1.9.6";
 
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
@@ -4015,5 +4039,196 @@
       abrirOuCriarModalAgenda(htmlItens);
     }
   </script>
+
+  <div id="popoverCalendarioB3" class="fixed z-[90] hidden w-72 rounded-xl border border-gray-200 dark:border-darkborder bg-white dark:bg-slate-900 shadow-2xl p-3 text-gray-800 dark:text-gray-100 select-none">
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-200 dark:border-darkborder">
+      <button type="button" onclick="navegarMesCalendarioB3(-1)" class="w-7 h-7 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center justify-center text-sm font-bold">&lt;</button>
+      <div class="flex items-center gap-1.5">
+        <select id="calB3Mes" onchange="renderizarGradeCalendarioB3()" class="px-2 py-1 rounded-md border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-800 text-xs font-semibold outline-none"></select>
+        <select id="calB3Ano" onchange="renderizarGradeCalendarioB3()" class="px-2 py-1 rounded-md border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-800 text-xs font-semibold outline-none"></select>
+      </div>
+      <button type="button" onclick="navegarMesCalendarioB3(1)" class="w-7 h-7 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center justify-center text-sm font-bold">&gt;</button>
+    </div>
+    <div id="calB3TituloMes" class="text-center text-xs font-bold text-gray-600 dark:text-gray-300 py-2"></div>
+    <div class="grid grid-cols-7 text-center text-[11px] font-bold text-gray-400 pb-1">
+      <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+    </div>
+    <div id="calB3Dias" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+    <div class="flex items-center justify-between pt-2 mt-2 border-t border-gray-200 dark:border-darkborder text-[11px]">
+      <button type="button" onclick="selecionarHojeCalendarioB3()" class="text-blue-600 dark:text-blue-400 font-semibold hover:underline">Hoje</button>
+      <button type="button" onclick="fecharCalendarioB3()" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 font-semibold">Fechar</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const MESES_B3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const MESES_EXTENSO = [
+        'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+        'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
+      ];
+      let alvoInputId = null;
+      let mesAtualB3 = new Date().getMonth();
+      let anoAtualB3 = new Date().getFullYear();
+      let diaSelecionadoB3 = null;
+
+      function popularSelectsB3() {
+        const selMes = document.getElementById('calB3Mes');
+        const selAno = document.getElementById('calB3Ano');
+        if (!selMes || !selAno) return;
+        if (!selMes.options.length) {
+          selMes.innerHTML = MESES_B3.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+        }
+        const anoBase = new Date().getFullYear();
+        const anoMin = 2000;
+        const anoMax = anoBase + 5;
+        if (!selAno.options.length) {
+          let opts = '';
+          for (let a = anoMax; a >= anoMin; a--) {
+            opts += `<option value="${a}">${a}</option>`;
+          }
+          selAno.innerHTML = opts;
+        }
+        selMes.value = String(mesAtualB3);
+        selAno.value = String(anoAtualB3);
+      }
+
+      window.mascararDataBR = function(input) {
+        const digits = input.value.replace(/\D/g, '').slice(0, 8);
+        let out = digits;
+        if (digits.length > 4) {
+          out = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+        } else if (digits.length > 2) {
+          out = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+        }
+        input.value = out;
+      };
+
+      window.renderizarGradeCalendarioB3 = function() {
+        const selMes = document.getElementById('calB3Mes');
+        const selAno = document.getElementById('calB3Ano');
+        const titulo = document.getElementById('calB3TituloMes');
+        const grid = document.getElementById('calB3Dias');
+        if (!selMes || !selAno || !grid) return;
+
+        mesAtualB3 = parseInt(selMes.value, 10);
+        anoAtualB3 = parseInt(selAno.value, 10);
+        if (titulo) titulo.textContent = `${MESES_EXTENSO[mesAtualB3]} de ${anoAtualB3}`;
+
+        const primeiroDiaSemana = new Date(anoAtualB3, mesAtualB3, 1).getDay();
+        const totalDias = new Date(anoAtualB3, mesAtualB3 + 1, 0).getDate();
+        const hoje = new Date();
+        const ehMesHoje = hoje.getFullYear() === anoAtualB3 && hoje.getMonth() === mesAtualB3;
+
+        let html = '';
+        for (let i = 0; i < primeiroDiaSemana; i++) {
+          html += '<span></span>';
+        }
+        for (let d = 1; d <= totalDias; d++) {
+          const selecionado = diaSelecionadoB3 &&
+            diaSelecionadoB3.dia === d &&
+            diaSelecionadoB3.mes === mesAtualB3 &&
+            diaSelecionadoB3.ano === anoAtualB3;
+          const ehHoje = ehMesHoje && hoje.getDate() === d;
+          let cls = 'h-7 w-7 mx-auto rounded-full flex items-center justify-center transition ';
+          if (selecionado) {
+            cls += 'bg-amber-400 text-slate-950 font-bold ring-2 ring-amber-500';
+          } else if (ehHoje) {
+            cls += 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold';
+          } else {
+            cls += 'hover:bg-amber-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-200';
+          }
+          html += `<button type="button" onclick="selecionarDiaCalendarioB3(${d})" class="${cls}">${d}</button>`;
+        }
+        grid.innerHTML = html;
+      };
+
+      window.navegarMesCalendarioB3 = function(delta) {
+        const dt = new Date(anoAtualB3, mesAtualB3 + delta, 1);
+        anoAtualB3 = dt.getFullYear();
+        mesAtualB3 = dt.getMonth();
+        popularSelectsB3();
+        renderizarGradeCalendarioB3();
+      };
+
+      window.selecionarDiaCalendarioB3 = function(dia) {
+        if (!alvoInputId) return;
+        const input = document.getElementById(alvoInputId);
+        if (!input) return;
+        const dd = String(dia).padStart(2, '0');
+        const mm = String(mesAtualB3 + 1).padStart(2, '0');
+        input.value = `${dd}/${mm}/${anoAtualB3}`;
+        input.dispatchEvent(new Event('change'));
+        fecharCalendarioB3();
+      };
+
+      window.selecionarHojeCalendarioB3 = function() {
+        const hoje = new Date();
+        anoAtualB3 = hoje.getFullYear();
+        mesAtualB3 = hoje.getMonth();
+        selecionarDiaCalendarioB3(hoje.getDate());
+      };
+
+      window.fecharCalendarioB3 = function() {
+        const pop = document.getElementById('popoverCalendarioB3');
+        if (pop) pop.classList.add('hidden');
+        alvoInputId = null;
+      };
+
+      window.abrirCalendarioB3 = function(inputId, btnEl) {
+        const pop = document.getElementById('popoverCalendarioB3');
+        const input = document.getElementById(inputId);
+        if (!pop || !input) return;
+
+        if (alvoInputId === inputId && !pop.classList.contains('hidden')) {
+          fecharCalendarioB3();
+          return;
+        }
+        alvoInputId = inputId;
+
+        const match = String(input.value || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (match) {
+          const d = parseInt(match[1], 10);
+          const m = parseInt(match[2], 10) - 1;
+          const a = parseInt(match[3], 10);
+          if (m >= 0 && m < 12 && d >= 1 && d <= 31) {
+            diaSelecionadoB3 = { dia: d, mes: m, ano: a };
+            mesAtualB3 = m;
+            anoAtualB3 = a;
+          }
+        } else {
+          diaSelecionadoB3 = null;
+          const hoje = new Date();
+          mesAtualB3 = hoje.getMonth();
+          anoAtualB3 = hoje.getFullYear();
+        }
+
+        popularSelectsB3();
+        renderizarGradeCalendarioB3();
+
+        const rect = (btnEl || input).getBoundingClientRect();
+        pop.classList.remove('hidden');
+        const popWidth = pop.offsetWidth || 288;
+        const popHeight = pop.offsetHeight || 300;
+        let left = rect.right - popWidth;
+        if (left < 12) left = 12;
+        if (left + popWidth > window.innerWidth - 12) left = window.innerWidth - popWidth - 12;
+        let top = rect.bottom + 6;
+        if (top + popHeight > window.innerHeight - 12) {
+          top = Math.max(12, rect.top - popHeight - 6);
+        }
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+      };
+
+      document.addEventListener('click', (e) => {
+        const pop = document.getElementById('popoverCalendarioB3');
+        if (!pop || pop.classList.contains('hidden')) return;
+        if (pop.contains(e.target) || e.target.closest('button[onclick*="abrirCalendarioB3"]')) return;
+        fecharCalendarioB3();
+      });
+    })();
+  </script>
+
 </body>
 </html>
