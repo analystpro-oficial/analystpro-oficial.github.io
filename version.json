@@ -1,4 +1,4 @@
 {
-  "version": "1.9.6",
-  "releaseNotes": "Seletor de calendário estilo B3 (mês/ano + grade D S T Q Q S S) nos campos de data, incluindo Data do Evento."
+  "version": "1.9.7",
+  "releaseNotes": "Ajuste no Radar de Oportunidades: normalização de tickers fracionários (ex.: BBSE3F → BBSE3), marcação de estimativa quando LPA/VPA não vêm da Brapi e margem de segurança configurável (padrão 5%)."
 }
