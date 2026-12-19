@@ -1,110 +1,1005 @@
-const MARGEM_SEGURANCA_RADAR = 0.05; // 5% abaixo do Preço Justo para compra
-
-function normalizarTickerBrapi(ticker) {
-  const tk = String(ticker || '').toUpperCase().trim();
-  return /^[A-Z]{4}\d{1,2}F$/.test(tk) ? tk.slice(0, -1) : tk;
-}
-
-async function atualizarCotacoesBrapi(exibirNotificacoes = true) {
-  const token = localStorage.getItem('brapi_token');
-  if (!token) {
-    if (exibirNotificacoes) mostrarNotificacao("Insira o Token da Brapi nas Configurações.", "aviso");
-    return;
-  }
-
-  const statusElement = document.getElementById('statusAtualizacao');
-  if (statusElement) statusElement.innerText = "Atualizando preços...";
-
-  const linhasTabela = document.querySelectorAll('#tabelaAtivos tr[data-ticker]');
-  const tickersTabela = Array.from(linhasTabela).map(l => l.getAttribute('data-ticker'));
-  const todosTickers = Array.from(new Set([...tickersTabela, ...tickersRadar]));
-
-  let atualizados = 0;
-
-  for (const ticker of todosTickers) {
-    try {
-      const tickerConsulta = normalizarTickerBrapi(ticker);
-      let urlAlvo = `https://brapi.dev/api/quote/${tickerConsulta}?token=${token}&fundamental=true`;
-      let res = await fetch(urlAlvo);
-      if (!res.ok && res.status === 404) {
-        urlAlvo = `https://brapi.dev/api/quote/${tickerConsulta}.SA?token=${token}&fundamental=true`;
-        res = await fetch(urlAlvo);
-      }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.results && data.results.length > 0) {
-          const ativo = data.results[0];
-          const precoAtualApi = parseFloat(ativo.regularMarketPrice);
-          const variacao = ativo.regularMarketChangePercent;
-          const nomeEmpresa = ativo.longName || ativo.shortName || ticker;
-
-          const nomeEl = document.getElementById(`nome-${ticker}`);
-          if (nomeEl) nomeEl.innerText = nomeEmpresa;
-
-          let precoJusto = null;
-          let precoJustoEstimado = false;
-          if (ativo.eps && ativo.bookValue && ativo.eps > 0 && ativo.bookValue > 0) {
-            precoJusto = Math.sqrt(22.5 * ativo.eps * ativo.bookValue);
-          } else {
-            precoJusto = precoAtualApi;
-            precoJustoEstimado = true;
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnalystPro - Carteira, Dividendos e Oportunidades</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            darkcard: '#111827',
+            darkborder: '#1f2937'
           }
-
-          const ativoCarteira = carteiraAtivos.find(a => a.ticker === ticker || normalizarTickerBrapi(a.ticker) === tickerConsulta);
-          if (ativoCarteira) {
-            ativoCarteira.precoAtual = precoAtualApi;
-            ativoCarteira.precoJusto = precoJusto;
-            ativoCarteira.precoJustoEstimado = precoJustoEstimado;
-            ativoCarteira.variacao = variacao;
-          }
-
-          atualizarLinhaTabela(ticker, precoAtualApi, variacao, precoJusto, precoJustoEstimado);
-          atualizarRadarOportunidades(ticker, precoAtualApi, precoJusto, precoJustoEstimado);
-          atualizados++;
         }
       }
-    } catch (err) {
-      console.error("Erro ao buscar ativo:", err);
+    };
+
+    const HISTORICO_INICIO_BOLSA = {
+      PETR4: [
+        { data: '2000-08-01', preco: 3.10 },
+        { data: '2005-01-01', preco: 7.45 },
+        { data: '2008-05-01', preco: 24.80 },
+        { data: '2010-01-01', preco: 19.60 },
+        { data: '2013-01-01', preco: 11.20 },
+        { data: '2016-01-01', preco: 6.40 },
+        { data: '2018-01-01', preco: 16.50 },
+        { data: '2020-03-01', preco: 12.10 },
+        { data: '2022-01-01', preco: 26.80 },
+        { data: '2024-01-01', preco: 37.10 },
+        { data: '2025-01-01', preco: 38.40 },
+        { data: '2026-01-01', preco: 41.20 }
+      ],
+      KLBN3: [
+        { data: '2014-01-01', preco: 1.45 },
+        { data: '2016-01-01', preco: 2.10 },
+        { data: '2018-01-01', preco: 2.65 },
+        { data: '2020-06-01', preco: 4.10 },
+        { data: '2021-06-01', preco: 5.20 },
+        { data: '2023-01-01', preco: 3.90 },
+        { data: '2024-06-01', preco: 4.15 },
+        { data: '2025-06-01', preco: 3.55 },
+        { data: '2026-01-01', preco: 3.20 }
+      ],
+      SAPR11: [
+        { data: '2013-01-01', preco: 4.20 },
+        { data: '2016-01-01', preco: 6.80 },
+        { data: '2019-12-01', preco: 27.50 },
+        { data: '2021-01-01', preco: 19.40 },
+        { data: '2022-06-01', preco: 16.90 },
+        { data: '2024-01-01', preco: 26.80 },
+        { data: '2025-06-01', preco: 29.90 },
+        { data: '2026-01-01', preco: 31.50 }
+      ],
+      BBSE3: [
+        { data: '2013-04-01', preco: 14.50 },
+        { data: '2016-01-01', preco: 22.10 },
+        { data: '2019-12-01', preco: 38.40 },
+        { data: '2021-01-01', preco: 23.80 },
+        { data: '2023-01-01', preco: 34.20 },
+        { data: '2024-06-01', preco: 33.60 },
+        { data: '2025-06-01', preco: 35.90 },
+        { data: '2026-01-01', preco: 36.80 }
+      ],
+      VALE3: [
+        { data: '2000-01-01', preco: 4.80 },
+        { data: '2007-05-01', preco: 29.50 },
+        { data: '2011-01-01', preco: 36.20 },
+        { data: '2016-01-01', preco: 11.40 },
+        { data: '2021-05-01', preco: 98.50 },
+        { data: '2023-01-01', preco: 88.20 },
+        { data: '2024-06-01', preco: 61.50 },
+        { data: '2025-06-01', preco: 56.40 },
+        { data: '2026-01-01', preco: 57.20 }
+      ],
+      TAEE11: [
+        { data: '2012-01-01', preco: 13.80 },
+        { data: '2016-01-01', preco: 18.90 },
+        { data: '2020-01-01', preco: 29.40 },
+        { data: '2022-04-01', preco: 42.10 },
+        { data: '2024-01-01', preco: 36.50 },
+        { data: '2025-06-01', preco: 35.80 },
+        { data: '2026-01-01', preco: 37.10 }
+      ],
+      BBAS3: [
+        { data: '2000-01-01', preco: 1.90 },
+        { data: '2009-01-01', preco: 11.20 },
+        { data: '2015-01-01', preco: 8.40 },
+        { data: '2019-12-01', preco: 26.80 },
+        { data: '2023-01-01', preco: 19.50 },
+        { data: '2024-06-01', preco: 27.40 },
+        { data: '2025-06-01', preco: 26.90 },
+        { data: '2026-01-01', preco: 25.80 }
+      ]
+    };
+
+    let chartCarteiraAnos = null;
+    let horizonteCarteiraAnosAtual = 'MAX';
+
+    function registrarSnapshotCotacoesHistoricas() {
+      const historico = JSON.parse(localStorage.getItem('historico_cotacoes_anos') || '{}');
+      const hojeISO = new Date().toISOString().slice(0, 10);
+
+      carteiraAtivos.forEach(ativo => {
+        const tk = String(ativo.ticker || '').toUpperCase().trim();
+        const preco = Number(ativo.precoAtual) || 0;
+        if (!tk || preco <= 0) return;
+
+        if (!historico[tk]) historico[tk] = {};
+        if (Array.isArray(HISTORICO_INICIO_BOLSA[tk])) {
+          HISTORICO_INICIO_BOLSA[tk].forEach(p => {
+            if (!historico[tk][p.data]) historico[tk][p.data] = Number(p.preco);
+          });
+        }
+        historico[tk][hojeISO] = preco;
+
+        if (Array.isArray(ativo.operacoes)) {
+          ativo.operacoes.forEach(op => {
+            const ts = converterDataCompraParaTimestamp(op.data);
+            if (ts > 0) {
+              const dtISO = new Date(ts).toISOString().slice(0, 10);
+              const totalOp = obterTotalOperacao(op);
+              const unit = (Number(op.qtd) || 0) > 0 ? (totalOp / Number(op.qtd)) : (Number(op.preco) || 0);
+              if (unit > 0 && !historico[tk][dtISO]) {
+                historico[tk][dtISO] = Number(unit.toFixed(4));
+              }
+            }
+          });
+        }
+      });
+
+      localStorage.setItem('historico_cotacoes_anos', JSON.stringify(historico));
+      return historico;
     }
-  }
 
-  salvarCarteira();
-  recalcularTotais();
-  const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  if (statusElement) statusElement.innerText = atualizados > 0 ? `Atualizado às ${agora}` : "Erro de conexão";
+    function atualizarSelectAtivosCarteiraAnos() {
+      const select = document.getElementById('filtroAtivoCarteiraAnos');
+      if (!select) return;
+      const atual = select.value || 'TODAS';
+      const tickers = carteiraAtivos
+        .filter(a => (Number(a.qtd) || 0) > 0)
+        .map(a => String(a.ticker).toUpperCase().trim());
 
-  if (exibirNotificacoes) {
-    if (atualizados > 0) {
-      mostrarNotificacao("Preços atualizados com sucesso!", "sucesso");
-    } else {
-      mostrarNotificacao("Erro ao conectar à Brapi. Verifique o token.", "erro");
+      select.innerHTML = `<option value="TODAS">Todas as Ações (${tickers.length} ativos)</option>` +
+        tickers.map(tk => `<option value="${tk}">${tk}</option>`).join('');
+
+      if (atual === 'TODAS' || tickers.includes(atual)) {
+        select.value = atual;
+      } else {
+        select.value = 'TODAS';
+      }
     }
-  }
-}
 
-function atualizarRadarOportunidades(ticker, precoAtual, precoJusto, precoJustoEstimado = false) {
-  const card = document.querySelector(`[data-op-ticker="${ticker}"]`);
-  if (!card) return;
-  const spanPreco = document.getElementById(`op-preco-${ticker}`);
-  const spanJusto = document.getElementById(`op-justo-${ticker}`);
-  const badge = document.getElementById(`badge-${ticker}`);
-
-  if (spanPreco) spanPreco.innerText = `R$ ${precoAtual.toFixed(2).replace('.', ',')}`;
-  if (spanJusto) spanJusto.innerText = `R$ ${precoJusto.toFixed(2).replace('.', ',')}` + (precoJustoEstimado ? ' *' : '');
-
-  if (badge) {
-    if (precoJustoEstimado) {
-      badge.innerHTML = "🔵 Estimativa (sem LPA/VPA)";
-      badge.className = "text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded";
-    } else if (precoAtual <= precoJusto * (1 - MARGEM_SEGURANCA_RADAR)) {
-      badge.innerHTML = "🟢 Bom para comprar / Oportunidade";
-      badge.className = "text-xs font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded";
-    } else if (Math.abs(precoAtual - precoJusto) / precoJusto <= 0.05) {
-      badge.innerHTML = "🔵 Aguardar / Neutro";
-      badge.className = "text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded";
-    } else {
-      badge.innerHTML = "🟠 Evitar novas compras no momento";
-      badge.className = "text-xs font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded";
+    function mudarHorizonteCarteiraAnos(horizonte) {
+      horizonteCarteiraAnosAtual = horizonte;
+      ['1A', '3A', '5A', 'MAX'].forEach(h => {
+        const btn = document.getElementById(`btn-anos-${h}`);
+        if (!btn) return;
+        if (h === horizonte) {
+          btn.className = 'px-3 py-1.5 bg-blue-600 text-white transition';
+        } else {
+          btn.className = 'px-3 py-1.5 hover:bg-blue-600 hover:text-white transition';
+        }
+      });
+      renderizarGraficoCarteiraAnos();
     }
-  }
-}
+
+    function obterTimestampInicioAtivoNaBolsa(tk, historico, ativosFiltrados) {
+      let menorTs = Infinity;
+      const baseBolsa = HISTORICO_INICIO_BOLSA[tk] || [];
+      baseBolsa.forEach(p => {
+        const ts = converterDataCompraParaTimestamp(p.data);
+        if (ts > 0 && ts < menorTs) menorTs = ts;
+      });
+      const mapaDatas = historico[tk] || {};
+      Object.keys(mapaDatas).forEach(dt => {
+        const ts = converterDataCompraParaTimestamp(dt);
+        if (ts > 0 && ts < menorTs) menorTs = ts;
+      });
+      ativosFiltrados.forEach(a => {
+        if (String(a.ticker || '').toUpperCase().trim() !== tk) return;
+        (a.operacoes || []).forEach(op => {
+          const ts = converterDataCompraParaTimestamp(op.data);
+          if (ts > 0 && ts < menorTs) menorTs = ts;
+        });
+      });
+      return menorTs === Infinity ? new Date(new Date().getFullYear() - 10, 0, 1).getTime() : menorTs;
+    }
+
+    function interpolarPrecoHistorico(datasOrdenadas, mapaDatas, fimMesISO, precoFallback) {
+      if (!datasOrdenadas.length) return precoFallback;
+      const primeiraData = datasOrdenadas[0];
+      const ultimaData = datasOrdenadas[datasOrdenadas.length - 1];
+      if (fimMesISO <= primeiraData) return Number(mapaDatas[primeiraData]);
+      if (fimMesISO >= ultimaData) return Number(mapaDatas[ultimaData]);
+
+      let esqData = primeiraData;
+      let dirData = ultimaData;
+      for (let i = 0; i < datasOrdenadas.length; i++) {
+        if (datasOrdenadas[i] <= fimMesISO) esqData = datasOrdenadas[i];
+        if (datasOrdenadas[i] >= fimMesISO) {
+          dirData = datasOrdenadas[i];
+          break;
+        }
+      }
+
+      const vEsq = Number(mapaDatas[esqData]);
+      const vDir = Number(mapaDatas[dirData]);
+      if (esqData === dirData || !Number.isFinite(vEsq) || !Number.isFinite(vDir)) {
+        return Number.isFinite(vEsq) ? vEsq : precoFallback;
+      }
+
+      const tEsq = new Date(esqData + 'T00:00:00').getTime();
+      const tDir = new Date(dirData + 'T00:00:00').getTime();
+      const tAlvo = new Date(fimMesISO + 'T00:00:00').getTime();
+      const proporcao = Math.max(0, Math.min(1, (tAlvo - tEsq) / Math.max(1, tDir - tEsq)));
+      return vEsq + (vDir - vEsq) * proporcao;
+    }
+
+    function gerarSerieAnualCarteira(filtroTicker, horizonte) {
+      const historico = registrarSnapshotCotacoesHistoricas();
+      const ativosFiltrados = carteiraAtivos.filter(a => {
+        const tk = String(a.ticker || '').toUpperCase().trim();
+        return (Number(a.qtd) || 0) > 0 && (filtroTicker === 'TODAS' || tk === filtroTicker);
+      });
+
+      if (!ativosFiltrados.length) {
+        return { labels: [], patrimonio: [], investido: [] };
+      }
+
+      const hoje = new Date();
+      let mesesTotal = 12;
+      if (horizonte === '3A') mesesTotal = 36;
+      else if (horizonte === '5A') mesesTotal = 60;
+      else if (horizonte === 'MAX') {
+        let maisAntigo = hoje.getTime();
+        ativosFiltrados.forEach(a => {
+          const tk = String(a.ticker || '').toUpperCase().trim();
+          const tsAtivo = obterTimestampInicioAtivoNaBolsa(tk, historico, ativosFiltrados);
+          if (tsAtivo < maisAntigo) maisAntigo = tsAtivo;
+        });
+        const diffMeses = Math.max(12, Math.ceil((hoje.getTime() - maisAntigo) / (1000 * 60 * 60 * 24 * 30.4375)));
+        mesesTotal = Math.min(diffMeses, 360);
+      }
+
+      const passoMeses = mesesTotal > 180 ? 3 : (mesesTotal > 96 ? 2 : 1);
+      const labels = [];
+      const seriePatrimonio = [];
+      const serieInvestido = [];
+
+      for (let i = mesesTotal; i >= 0; i -= passoMeses) {
+        const refDate = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const fimMes = i === 0 ? hoje : new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0, 23, 59, 59);
+        const fimMesISO = fimMes.toISOString().slice(0, 10);
+        const mesLabel = `${String(refDate.getMonth() + 1).padStart(2, '0')}/${refDate.getFullYear()}`;
+        labels.push(mesLabel);
+
+        let totalPatrimonioMes = 0;
+        let totalInvestidoMes = 0;
+
+        ativosFiltrados.forEach(ativo => {
+          const tk = String(ativo.ticker).toUpperCase().trim();
+          const qtdAtual = Number(ativo.qtd) || 0;
+          const pmAtual = Number(ativo.pm) || 0;
+          const precoHoje = Number(ativo.precoAtual) || pmAtual;
+
+          let qtdAcumulada = 0;
+          let custoAcumulado = 0;
+          let temDataReal = false;
+
+          (ativo.operacoes || []).forEach(op => {
+            const ts = converterDataCompraParaTimestamp(op.data);
+            if (ts > 0) {
+              temDataReal = true;
+              if (ts <= fimMes.getTime()) {
+                qtdAcumulada += Number(op.qtd) || 0;
+                custoAcumulado += obterTotalOperacao(op);
+              }
+            }
+          });
+
+          if (!temDataReal) {
+            qtdAcumulada = qtdAtual;
+            custoAcumulado = (ativo.operacoes || []).reduce((acc, op) => acc + obterTotalOperacao(op), 0) || (qtdAtual * pmAtual);
+          }
+
+          if (qtdAcumulada <= 0) return;
+
+          const mapaDatas = historico[tk] || {};
+          const datasDisponiveis = Object.keys(mapaDatas).sort();
+          let precoRef = interpolarPrecoHistorico(datasDisponiveis, mapaDatas, fimMesISO, precoHoje);
+
+          if (i === 0) {
+            precoRef = precoHoje;
+          }
+
+          totalPatrimonioMes += qtdAcumulada * precoRef;
+          totalInvestidoMes += custoAcumulado;
+        });
+
+        seriePatrimonio.push(Number(totalPatrimonioMes.toFixed(2)));
+        serieInvestido.push(Number(totalInvestidoMes.toFixed(2)));
+      }
+
+      return { labels, patrimonio: seriePatrimonio, investido: serieInvestido };
+    }
+
+    function renderizarGraficoCarteiraAnos() {
+      const canvas = document.getElementById('canvasGraficoCarteiraAnos');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      atualizarSelectAtivosCarteiraAnos();
+      const select = document.getElementById('filtroAtivoCarteiraAnos');
+      const filtroTicker = select ? select.value : 'TODAS';
+
+      const { labels, patrimonio, investido } = gerarSerieAnualCarteira(filtroTicker, horizonteCarteiraAnosAtual);
+
+      const primeiroVal = patrimonio.find(v => v > 0) || 0;
+      const ultimoVal = patrimonio.length ? patrimonio[patrimonio.length - 1] : 0;
+      const variacaoPct = primeiroVal > 0 ? ((ultimoVal - primeiroVal) / primeiroVal) * 100 : 0;
+
+      const elInicio = document.getElementById('kpiCarteiraAnosInicio');
+      const elAtual = document.getElementById('kpiCarteiraAnosAtual');
+      const elVar = document.getElementById('kpiCarteiraAnosVariacao');
+
+      if (elInicio) elInicio.innerText = `R$ ${formatarBRL(primeiroVal)}`;
+      if (elAtual) elAtual.innerText = `R$ ${formatarBRL(ultimoVal)}`;
+      if (elVar) {
+        const sinal = variacaoPct >= 0 ? '+' : '';
+        elVar.innerText = `${sinal}${variacaoPct.toFixed(2).replace('.', ',')}%`;
+        elVar.className = variacaoPct >= 0
+          ? 'text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5'
+          : 'text-sm font-bold text-red-500 mt-0.5';
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const corTexto = isDark ? '#94a3b8' : '#475569';
+      const corGrade = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.25)';
+
+      if (chartCarteiraAnos) {
+        chartCarteiraAnos.destroy();
+      }
+
+      chartCarteiraAnos = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: filtroTicker === 'TODAS' ? 'Patrimônio Consolidado (R$)' : `Valor em ${filtroTicker} (R$)`,
+              data: patrimonio,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.28,
+              pointRadius: 2.5,
+              pointHoverRadius: 5
+            },
+            {
+              label: 'Capital Investido (R$)',
+              data: investido,
+              borderColor: '#3b82f6',
+              backgroundColor: 'transparent',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              fill: false,
+              tension: 0.15,
+              pointRadius: 0,
+              pointHoverRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              display: true,
+              labels: {
+                color: corTexto,
+                usePointStyle: true
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: R$ ${formatarBRL(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                color: corTexto,
+                maxTicksLimit: 12
+              },
+              grid: {
+                color: corGrade
+              }
+            },
+            y: {
+              ticks: {
+                color: corTexto,
+                callback: (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+              },
+              grid: {
+                color: corGrade
+              }
+            }
+          }
+        }
+      });
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <style>
+    .campo-senha-mascarada {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="modalChangelog" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[65] flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-100 dark:border-darkborder space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-list-check text-blue-600"></i> Novidades da Versão
+        </h3>
+        <button onclick="fecharModalChangelog()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
+        <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.6</div>
+          <p class="text-xs mt-1">Seletor de calendário estilo B3 (mês/ano + grade D S T Q Q S S) nos campos de data, incluindo Data do Evento. Ajuste no Radar de Oportunidades para normalizar tickers fracionários e evitar estimativa falsa de venda.</p>
+        </div>
+      </div>
+      <button onclick="fecharModalChangelog()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg text-sm transition">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <div id="modalEventoCorporativo" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-100 dark:border-darkborder">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="tituloModalEvento" class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-gift text-amber-500"></i> Registrar Evento Corporativo
+        </h3>
+        <button onclick="fecharModalEventoCorporativo()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <input type="hidden" id="evTickerAtual">
+        <input type="hidden" id="evIndexEdicao" value="-1">
+        <div>
+          <label for="evTipo" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Tipo de Evento</label>
+          <select id="evTipo" onchange="atualizarHintEventoCorporativo()" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="bonus">Bonificação em Ativos (+Qtd)</option>
+            <option value="fraction_out">Fração em Ativos (-Qtd)</option>
+            <option value="fraction_auction">Leilão de Fração (Caixa / Sem Qtd)</option>
+          </select>
+          <p id="evHint" class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Adiciona ações bonificadas ao saldo e mantém o custo total (ajusta o Preço Médio).</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="evData" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data do Evento</label>
+            <div class="relative flex items-center">
+              <input type="text" id="evData" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+              <button type="button" onclick="abrirCalendarioB3('evData', this)" class="absolute right-2 text-amber-500 hover:text-amber-600 p-1" title="Abrir calendário">
+                <i class="fa-solid fa-calendar-days"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="evQtd" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Quantidade</label>
+            <input type="number" step="any" id="evQtd" placeholder="Ex: 21.3 ou 2.34" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <div>
+          <label for="evValor" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Valor / Custo Associado (R$)</label>
+          <input type="text" inputmode="numeric" id="evValor" oninput="formatarMoedaVirgula(this)" placeholder="0,00" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label for="evObs" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Observação (Opcional)</label>
+          <input type="text" id="evObs" placeholder="Ex: Bonificação B3 19/12/2025" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button onclick="fecharModalEventoCorporativo()" class="w-1/2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 font-medium py-2 rounded-lg text-sm transition">
+            Cancelar
+          </button>
+          <button onclick="salvarEventoCorporativo()" class="w-1/2 bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 rounded-lg text-sm transition">
+            Salvar Evento
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalOperacao" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-100 dark:border-darkborder">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="tituloModalOperacao" class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-plus-circle text-emerald-600"></i> Cadastrar Nova Operação
+        </h3>
+        <button onclick="fecharModalOperacao()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label for="opTicker" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Código do Ativo (Ticker)</label>
+          <input type="text" id="opTicker" placeholder="Ex: SAPR11, PETR4" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm uppercase focus:ring-2 focus:ring-emerald-500 outline-none">
+        </div>
+        <div>
+          <label for="opData" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Data da Compra</label>
+          <div class="relative flex items-center">
+            <input type="text" id="opData" placeholder="DD/MM/AAAA" oninput="mascararDataBR(this)" class="w-full px-3 py-2 pr-9 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+            <button type="button" onclick="abrirCalendarioB3('opData', this)" class="absolute right-2 text-emerald-500 hover:text-emerald-600 p-1" title="Abrir calendário">
+              <i class="fa-solid fa-calendar-days"></i>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="opQtd" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Quantidade Comprada</label>
+            <input type="number" step="any" id="opQtd" oninput="recalcularCamposOperacao('qtd')" placeholder="Ex: 66" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+          <div>
+            <label for="opTotal" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Valor Total Pago (R$)</label>
+            <input type="text" inputmode="numeric" id="opTotal" oninput="formatarMoedaVirgula(this); recalcularCamposOperacao('total');" placeholder="Ex: 222,40" class="w-full px-3 py-2 border border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+        </div>
+        <div>
+          <label for="opPM" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Preço Unitário por Ação (R$)</label>
+          <input type="text" inputmode="numeric" id="opPM" oninput="formatarMoedaVirgula(this); recalcularCamposOperacao('preco');" placeholder="Calculado automaticamente (Total ÷ Qtd)" class="w-full px-3 py-2 border border-gray-300 dark:border-darkborder bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+          <p id="previewCalculoOperacao" class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Informe a Quantidade e o Valor Total Pago; o preço unitário é calculado automaticamente.</p>
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button onclick="fecharModalOperacao()" class="w-1/2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 font-medium py-2 rounded-lg text-sm transition">
+            Cancelar
+          </button>
+          <button id="btnSalvarOperacao" onclick="salvarNovaOperacao()" class="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-lg text-sm transition">
+            Salvar Operação
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalHistoricoAtivo" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-2xl w-full p-6 border border-gray-100 dark:border-darkborder space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 id="tituloModalHistorico" class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-blue-600"></i> Histórico de Compras
+          </h3>
+          <p id="resumoModalHistorico" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5"></p>
+        </div>
+        <button onclick="fecharModalHistoricoAtivo()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <input type="hidden" id="histTickerAtual">
+      <div class="overflow-x-auto max-h-72 overflow-y-auto border border-gray-200 dark:border-darkborder rounded-lg">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-gray-200 dark:border-darkborder bg-gray-50 dark:bg-slate-900 text-gray-600 dark:text-gray-400 text-xs font-semibold">
+              <th class="py-2.5 px-3">Data</th>
+              <th class="py-2.5 px-3">Quantidade</th>
+              <th class="py-2.5 px-3">Preço da Compra</th>
+              <th class="py-2.5 px-3">Total da Compra</th>
+              <th class="py-2.5 px-3 text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaHistoricoComprasAtivo" class="divide-y divide-gray-100 dark:divide-darkborder"></tbody>
+        </table>
+      </div>
+      <div class="flex justify-between items-center flex-wrap gap-2 pt-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="abrirModalNovaCompraParaAtivo()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-plus"></i> Adicionar Compra neste Ativo
+          </button>
+          <button onclick="abrirModalEventoCorporativo(document.getElementById('histTickerAtual').value, -1)" class="bg-amber-600 hover:bg-amber-700 text-white font-medium px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-gift"></i> Bonificação / Evento
+          </button>
+        </div>
+        <button onclick="fecharModalHistoricoAtivo()" class="bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 font-medium px-4 py-2 rounded-lg text-xs transition">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="telaLogin" class="fixed inset-0 bg-slate-900 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-darkcard rounded-xl shadow-2xl max-w-md w-full p-8 border border-gray-100 dark:border-darkborder relative">
+      <div class="absolute top-4 right-4 flex items-center gap-2">
+        <button onclick="abrirModalChangelog()" class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 shadow-sm hover:bg-blue-100 transition">
+          <i class="fa-solid fa-list-check"></i> Novidades
+        </button>
+        <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
+          Versão V1.9.6
+        </span>
+      </div>
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full mb-3">
+          <i class="fa-solid fa-lock text-2xl"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">AnalystPro</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Digite sua senha numérica para acessar</p>
+      </div>
+      <div id="formLogin" class="space-y-4">
+        <div>
+          <label for="senhaAcesso" class="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Senha de Acesso (Números)</label>
+          <div class="relative">
+            <input type="text" id="senhaAcesso" name="pin_acesso_analystpro" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore onkeypress="if(event.key === 'Enter') autenticar()" placeholder="••••••" class="campo-senha-mascarada w-full px-4 py-3 pr-11 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-center text-xl tracking-widest focus:ring-2 focus:ring-blue-500 outline-none">
+            <button type="button" onclick="alternarVisibilidadeSenha('senhaAcesso', this)" tabindex="-1" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <button onclick="autenticar()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition shadow-md">
+          Entrar no Sistema
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appConteudo" class="hidden">
+    <header class="bg-blue-600 dark:bg-slate-900 text-white shadow-md border-b border-blue-700 dark:border-darkborder transition-colors duration-200">
+      <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center flex-wrap gap-4">
+        <div class="flex items-center gap-3 flex-wrap">
+          <h1 class="text-2xl font-bold flex items-center gap-2">
+            <i class="fa-solid fa-chart-line text-blue-300 dark:text-blue-500"></i> AnalystPro <span class="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">Pro</span>
+          </h1>
+          <div class="flex items-center gap-2">
+            <div id="statusApiBrapi" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-700 dark:bg-slate-800 text-blue-200 dark:text-blue-400">
+              <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+              <span>Brapi: Verificando...</span>
+            </div>
+            <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
+              <span id="badgeVersaoHeader">Versão V1.9.6</span>
+            </button>
+          </div>
+        </div>
+        <nav class="flex items-center gap-4 sm:gap-6 text-sm font-medium flex-wrap">
+          <a href="#dashboard" onclick="navegar('dashboard')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+          <a href="#carteira" onclick="navegar('carteira')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-wallet"></i> Carteira</a>
+          <a href="#dividendos" onclick="navegar('dividendos')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-hand-holding-dollar"></i> Dividendos</a>
+          <a href="#oportunidades" onclick="navegar('oportunidades')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-bullseye"></i> Oportunidades</a>
+          <a href="#analise" onclick="navegar('analise')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-chart-pie"></i> Análise & Gráficos</a>
+          <a href="#configuracoes" onclick="navegar('configuracoes')" class="hover:text-blue-200 flex items-center gap-1"><i class="fa-solid fa-gear"></i> Configurações</a>
+          <button onclick="alternarTema()" title="Alternar Tema Claro/Escuro" class="bg-blue-700 dark:bg-slate-800 hover:bg-blue-800 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg text-white transition flex items-center justify-center">
+            <i id="iconeTema" class="fa-solid fa-moon"></i>
+          </button>
+          <button onclick="bloquearApp()" title="Sair / Bloquear" class="ml-1 text-blue-200 hover:text-white"><i class="fa-solid fa-right-from-bracket"></i></button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+      <section id="sec-dashboard" class="space-y-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border-l-4 border-blue-500 border border-gray-100 dark:border-darkborder transition-colors">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Valor Total da Carteira</span>
+            <h2 id="totalCarteira" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">R$ 0,00</h2>
+            <span id="statusAtualizacao" class="text-xs text-gray-400">Aguardando atualização...</span>
+          </div>
+          <div class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border-l-4 border-emerald-500 border border-gray-100 dark:border-darkborder transition-colors">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Proventos Recebidos</span>
+            <h2 id="totalProventosHeader" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00</h2>
+            <span class="text-xs text-gray-400">Total acumulado (2023-2026)</span>
+          </div>
+          <div class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border-l-4 border-cyan-500 border border-gray-100 dark:border-darkborder transition-colors">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Lucro / Prejuízo (Ações)</span>
+            <h2 id="lucroPrejuizo" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00 <span class="text-xs font-normal">(+0.00%)</span></h2>
+          </div>
+          <div class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border-l-4 border-indigo-500 border border-gray-100 dark:border-darkborder transition-colors">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Resultado Líquido Real (+ Div.)</span>
+            <h2 id="resultadoRealLiquido" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00 <span class="text-xs font-normal">(+0.00%)</span></h2>
+            <span class="text-xs text-gray-400">Patrimônio + Proventos - Investido</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="sec-carteira" class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border border-gray-100 dark:border-darkborder hidden transition-colors">
+        <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+          <div>
+            <h3 class="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-wallet text-blue-600 dark:text-blue-400"></i> Minha Carteira
+            </h3>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button onclick="abrirModalOperacao()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-md font-medium text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-plus"></i> Nova Operação
+            </button>
+            <button onclick="atualizarCotacoesBrapi(true)" class="bg-blue-50 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-darkborder px-3 py-2 rounded-md font-medium text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-rotate"></i> Atualizar Preços (Brapi)
+            </button>
+            <button onclick="exportarBackup()" class="bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-darkborder px-3 py-2 rounded-md font-medium text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-download"></i> Salvar Backup
+            </button>
+            <label class="bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-darkborder px-3 py-2 rounded-md font-medium text-sm flex items-center gap-1.5 cursor-pointer transition">
+              <i class="fa-solid fa-upload"></i> Carregar Backup
+              <input type="file" id="importInput" accept=".json" onchange="importarBackup(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-gray-200 dark:border-darkborder bg-gray-50 dark:bg-slate-900 text-gray-600 dark:text-gray-400 text-sm font-semibold">
+                <th class="py-3 px-4">Ativo</th>
+                <th class="py-3 px-4">Qtd</th>
+                <th class="py-3 px-4">Preço Médio</th>
+                <th class="py-3 px-4">Preço Atual</th>
+                <th class="py-3 px-4">Preço Justo</th>
+                <th class="py-3 px-4">Variação Dia</th>
+                <th class="py-3 px-4">Valor Investido</th>
+                <th class="py-3 px-4">Valor Atual</th>
+                <th class="py-3 px-4 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaAtivos" class="divide-y divide-gray-100 dark:divide-darkborder text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sec-oportunidades" class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border border-gray-100 dark:border-darkborder hidden space-y-6 transition-colors">
+        <div class="flex justify-between items-center flex-wrap gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-bullseye text-blue-600 dark:text-blue-400"></i> Radar de Oportunidades
+            </h3>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">Monitore e adicione ações para acompanhar oportunidades pelo Preço Justo (margem de segurança de 5%):</p>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="novoTickerRadar" placeholder="Ex: CPLE6, CXSE3" class="px-3 py-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm uppercase focus:ring-2 focus:ring-blue-500 outline-none">
+            <button onclick="adicionarAtivoRadar()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-plus"></i> Adicionar ao Radar
+            </button>
+          </div>
+        </div>
+        <div id="gridRadar" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <section id="sec-configuracoes" class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border border-gray-100 dark:border-darkborder hidden space-y-8 transition-colors">
+        <div class="max-w-md">
+          <label for="brapiTokenInput" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Token de Acesso da Brapi (brapi.dev)</label>
+          <input type="text" id="brapiTokenInput" placeholder="Cole seu token da Brapi aqui" class="w-full p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-md text-sm mb-4 focus:ring-2 focus:ring-blue-500 outline-none">
+          <button onclick="salvarConfiguracoes()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md font-medium text-sm transition">
+            Salvar Token
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const MARGEM_SEGURANCA_RADAR = 0.05;
+    let VERSAO_ATUAL = "1.9.6";
+    let carteiraAtivos = JSON.parse(localStorage.getItem('carteira_ativos')) || [
+      { ticker: 'PETR4', qtd: 10, pm: 32.20, precoAtual: 40.69, precoJusto: 38.66, precoJustoEstimado: true, variacao: 1.5, operacoes: [] },
+      { ticker: 'KLBN3', qtd: 450, pm: 3.75, precoAtual: 2.80, precoJusto: 2.66, precoJustoEstimado: true, variacao: -0.36, operacoes: [] },
+      { ticker: 'BBSE3', qtd: 13, pm: 41.16, precoAtual: 35.85, precoJusto: 34.06, precoJustoEstimado: true, variacao: 0.87, operacoes: [] },
+      { ticker: 'SAPR11', qtd: 40, pm: 22.23, precoAtual: 33.94, precoJusto: 32.24, precoJustoEstimado: true, variacao: -1.16, operacoes: [] }
+    ];
+    let tickersRadar = JSON.parse(localStorage.getItem('radar_personalizado')) || ['SAPR11', 'PETR4', 'KLBN3', 'BBAS3', 'VALE3', 'TAEE11', 'BBSE3'];
+
+    function normalizarTickerBrapi(ticker) {
+      const tk = String(ticker || '').toUpperCase().trim();
+      return /^[A-Z]{4}\d{1,2}F$/.test(tk) ? tk.slice(0, -1) : tk;
+    }
+
+    function mostrarNotificacao(mensagem, tipo = 'sucesso') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const cores = { sucesso: 'bg-emerald-600 text-white', erro: 'bg-red-600 text-white', aviso: 'bg-amber-500 text-white', info: 'bg-blue-600 text-white' };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-lg shadow-lg text-sm font-medium ${cores[tipo] || cores.info}`;
+      toast.textContent = mensagem;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3500);
+    }
+
+    function autenticar() {
+      const campo = document.getElementById('senhaAcesso');
+      const senhaSalva = localStorage.getItem('app_senha') || '123456';
+      if (campo.value.trim() === senhaSalva) {
+        document.getElementById('telaLogin').classList.add('hidden');
+        document.getElementById('appConteudo').classList.remove('hidden');
+        navegar('carteira');
+        renderizarTabelaCarteira();
+        renderizarCardsRadar();
+        recalcularTotais();
+        atualizarCotacoesBrapi(false);
+      } else {
+        mostrarNotificacao("Senha incorreta! Tente novamente (padrão: 123456).", "erro");
+      }
+    }
+
+    function navegar(aba) {
+      ['dashboard', 'carteira', 'oportunidades', 'configuracoes'].forEach(s => {
+        document.getElementById(`sec-${s}`)?.classList.add('hidden');
+      });
+      document.getElementById(`sec-${aba}`)?.classList.remove('hidden');
+      if (aba === 'oportunidades') renderizarCardsRadar();
+    }
+
+    function alternarTema() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function bloquearApp() {
+      document.getElementById('appConteudo').classList.add('hidden');
+      document.getElementById('telaLogin').classList.remove('hidden');
+    }
+
+    function abrirModalChangelog() { document.getElementById('modalChangelog').classList.remove('hidden'); }
+    function fecharModalChangelog() { document.getElementById('modalChangelog').classList.add('hidden'); }
+    function salvarConfiguracoes() {
+      const token = document.getElementById('brapiTokenInput').value.trim();
+      if (!token) return mostrarNotificacao("Insira um token válido.", "aviso");
+      localStorage.setItem('brapi_token', token);
+      mostrarNotificacao("Token salvo!", "sucesso");
+    }
+
+    function salvarCarteira() { localStorage.setItem('carteira_ativos', JSON.stringify(carteiraAtivos)); }
+
+    function renderizarTabelaCarteira() {
+      const tbody = document.getElementById('tabelaAtivos');
+      tbody.innerHTML = '';
+      carteiraAtivos.forEach(ativo => {
+        const valorInvestido = ativo.qtd * ativo.pm;
+        const valorAtual = ativo.qtd * ativo.precoAtual;
+        const variacao = ativo.variacao || 0;
+        const corVariacao = variacao >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500';
+        const precoJustoTxt = Number.isFinite(ativo.precoJusto)
+          ? `R$ ${ativo.precoJusto.toFixed(2).replace('.', ',')}` + (ativo.precoJustoEstimado ? ' *' : '')
+          : 'R$ -';
+        tbody.innerHTML += `
+          <tr data-ticker="${ativo.ticker}">
+            <td class="py-3 px-4 font-bold text-blue-500">${ativo.ticker}</td>
+            <td class="py-3 px-4 qtd">${ativo.qtd}</td>
+            <td class="py-3 px-4 pm">R$ ${ativo.pm.toFixed(2).replace('.', ',')}</td>
+            <td class="py-3 px-4 preco-atual font-semibold">R$ ${ativo.precoAtual.toFixed(2).replace('.', ',')}</td>
+            <td class="py-3 px-4 preco-justo-tabela">${precoJustoTxt}</td>
+            <td class="py-3 px-4 variacao ${corVariacao}">${variacao >= 0 ? '+' : ''}${variacao.toFixed(2)}%</td>
+            <td class="py-3 px-4">R$ ${valorInvestido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+            <td class="py-3 px-4 valor-atual font-semibold">R$ ${valorAtual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+            <td class="py-3 px-4 text-center">-</td>
+          </tr>`;
+      });
+    }
+
+    function renderizarCardsRadar() {
+      const grid = document.getElementById('gridRadar');
+      grid.innerHTML = '';
+      tickersRadar.forEach(ticker => {
+        grid.innerHTML += `
+          <div class="border border-gray-200 dark:border-darkborder rounded-lg p-4 bg-gray-50 dark:bg-slate-900 relative" data-op-ticker="${ticker}">
+            <span id="badge-${ticker}" class="text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded">🔵 Carregando...</span>
+            <h4 class="text-lg font-bold text-gray-800 dark:text-white mt-2">${ticker}</h4>
+            <p id="nome-${ticker}" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Buscando dados...</p>
+            <div class="mt-4 space-y-1 text-sm">
+              <div class="flex justify-between"><span>Preço Atual:</span> <span id="op-preco-${ticker}" class="font-semibold text-blue-600 dark:text-blue-400">R$ 0,00</span></div>
+              <div class="flex justify-between"><span>Preço Justo:</span> <span id="op-justo-${ticker}" class="font-semibold text-gray-700 dark:text-gray-300">R$ 0,00</span></div>
+            </div>
+          </div>`;
+      });
+    }
+
+    function adicionarAtivoRadar() {
+      const input = document.getElementById('novoTickerRadar');
+      const ticker = normalizarTickerBrapi(input.value);
+      if (!ticker) return mostrarNotificacao("Digite o código do ativo.", "aviso");
+      if (!tickersRadar.includes(ticker)) {
+        tickersRadar.push(ticker);
+        localStorage.setItem('radar_personalizado', JSON.stringify(tickersRadar));
+      }
+      input.value = '';
+      renderizarCardsRadar();
+      atualizarCotacoesBrapi(false);
+    }
+
+    async function atualizarCotacoesBrapi(exibirNotificacoes = true) {
+      const token = localStorage.getItem('brapi_token');
+      const statusEl = document.getElementById('statusApiBrapi');
+      if (!token) {
+        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-yellow-400"></span><span>Brapi: Sem Token</span>';
+        carteiraAtivos.forEach(a => atualizarRadarOportunidades(a.ticker, a.precoAtual, a.precoJusto, a.precoJustoEstimado));
+        if (exibirNotificacoes) mostrarNotificacao("Insira o Token da Brapi nas Configurações.", "aviso");
+        return;
+      }
+
+      const todosTickers = Array.from(new Set([...carteiraAtivos.map(a => a.ticker), ...tickersRadar]));
+      let atualizados = 0;
+
+      for (const ticker of todosTickers) {
+        try {
+          const tickerConsulta = normalizarTickerBrapi(ticker);
+          let url = `https://brapi.dev/api/quote/${tickerConsulta}?token=${token}&fundamental=true`;
+          let res = await fetch(url);
+          if (!res.ok && res.status === 404) {
+            url = `https://brapi.dev/api/quote/${tickerConsulta}.SA?token=${token}&fundamental=true`;
+            res = await fetch(url);
+          }
+          if (res.ok) {
+            const data = await res.json();
+            const ativo = data.results?.[0];
+            if (ativo) {
+              const precoAtualApi = parseFloat(ativo.regularMarketPrice);
+              const variacao = ativo.regularMarketChangePercent || 0;
+              const nomeEl = document.getElementById(`nome-${ticker}`);
+              if (nomeEl) nomeEl.innerText = ativo.longName || ativo.shortName || ticker;
+
+              let precoJusto = null;
+              let precoJustoEstimado = false;
+              if (ativo.eps && ativo.bookValue && ativo.eps > 0 && ativo.bookValue > 0) {
+                precoJusto = Math.sqrt(22.5 * ativo.eps * ativo.bookValue);
+              } else {
+                precoJusto = precoAtualApi;
+                precoJustoEstimado = true;
+              }
+
+              const ativoCarteira = carteiraAtivos.find(a => a.ticker === ticker || normalizarTickerBrapi(a.ticker) === tickerConsulta);
+              if (ativoCarteira) {
+                ativoCarteira.precoAtual = precoAtualApi;
+                ativoCarteira.precoJusto = precoJusto;
+                ativoCarteira.precoJustoEstimado = precoJustoEstimado;
+                ativoCarteira.variacao = variacao;
+              }
+              atualizarRadarOportunidades(ticker, precoAtualApi, precoJusto, precoJustoEstimado);
+              atualizados++;
+            }
+          }
+        } catch (err) {
+          console.error("Erro ao buscar ativo:", err);
+        }
+      }
+
+      salvarCarteira();
+      renderizarTabelaCarteira();
+      recalcularTotais();
+      if (statusEl) statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Brapi: ${atualizados > 0 ? 'Online' : 'Parcial'}</span>`;
+      if (exibirNotificacoes) mostrarNotificacao(atualizados > 0 ? "Preços atualizados!" : "Erro ao conectar à Brapi.", atualizados > 0 ? "sucesso" : "erro");
+    }
+
+    function atualizarRadarOportunidades(ticker, precoAtual, precoJusto, precoJustoEstimado = false) {
+      const card = document.querySelector(`[data-op-ticker="${ticker}"]`);
+      if (!card) return;
+      const spanPreco = document.getElementById(`op-preco-${ticker}`);
+      const spanJusto = document.getElementById(`op-justo-${ticker}`);
+      const badge = document.getElementById(`badge-${ticker}`);
+
+      if (spanPreco && Number.isFinite(precoAtual)) spanPreco.innerText = `R$ ${precoAtual.toFixed(2).replace('.', ',')}`;
+      if (spanJusto && Number.isFinite(precoJusto)) spanJusto.innerText = `R$ ${precoJusto.toFixed(2).replace('.', ',')}` + (precoJustoEstimado ? ' *' : '');
+
+      if (badge) {
+        if (precoJustoEstimado) {
+          badge.innerHTML = "🔵 Estimativa (sem LPA/VPA)";
+          badge.className = "text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded";
+        } else if (precoAtual <= precoJusto * (1 - MARGEM_SEGURANCA_RADAR)) {
+          badge.innerHTML = "🟢 Bom para comprar / Oportunidade";
+          badge.className = "text-xs font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded";
+        } else if (Math.abs(precoAtual - precoJusto) / precoJusto <= 0.05) {
+          badge.innerHTML = "🔵 Aguardar / Neutro";
+          badge.className = "text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded";
+        } else {
+          badge.innerHTML = "🟠 Evitar novas compras no momento";
+          badge.className = "text-xs font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded";
+        }
+      }
+    }
+
+    function recalcularTotais() {
+      const totalAtual = carteiraAtivos.reduce((s, a) => s + a.qtd * a.precoAtual, 0);
+      const totalInvestido = carteiraAtivos.reduce((s, a) => s + a.qtd * a.pm, 0);
+      const diff = totalAtual - totalInvestido;
+      const pct = totalInvestido > 0 ? (diff / totalInvestido) * 100 : 0;
+      document.getElementById('totalCarteira').innerText = `R$ ${totalAtual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+      document.getElementById('lucroPrejuizo').innerHTML = `R$ ${diff.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} <span class="text-xs font-normal">(${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const token = localStorage.getItem('brapi_token');
+      if (token) document.getElementById('brapiTokenInput').value = token;
+    });
+  </script>
+</body>
+</html>
