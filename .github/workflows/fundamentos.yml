@@ -1,0 +1,62 @@
+name: Atualizar fundamentos
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * *'   # todo dia às 07:00 de Brasília (pode atrasar)
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buscar LPA e VPA na Bolsai
+        env:
+          BOLSAI_KEY: ${{ secrets.BOLSAI_KEY }}
+          # Ao comprar uma ação nova, acrescente o código aqui (sem o F)
+          ACOES: "PETR4 KLBN3 BBSE3 SAPR11 BBAS3 VALE3 TAEE11"
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+          chave = os.environ.get('BOLSAI_KEY', '').strip()
+          if not chave:
+              sys.exit('Falta o segredo BOLSAI_KEY nas configurações do repositório.')
+          try:
+              dados = json.load(open('fundamentos.json', encoding='utf-8'))
+          except (FileNotFoundError, ValueError):
+              dados = {}
+          ok = 0
+          for acao in os.environ['ACOES'].split():
+              pedido = urllib.request.Request(
+                  'https://api.usebolsai.com/api/v1/fundamentals/' + acao,
+                  headers={'X-API-Key': chave, 'User-Agent': 'AnalystPro/1.0'})
+              try:
+                  d = json.load(urllib.request.urlopen(pedido, timeout=30))
+                  dados[acao] = {'lpa': d.get('lpa'), 'vpa': d.get('vpa'), 'pl': d.get('pl'),
+                                 'pvp': d.get('pvp'), 'preco': d.get('close_price'),
+                                 'balanco': d.get('reference_date')}
+                  ok += 1
+                  print(acao, 'ok')
+              except Exception as erro:
+                  print(acao, 'falhou:', erro)
+          if not ok:
+              sys.exit('Nenhuma ação foi atualizada.')
+          json.dump(dados, open('fundamentos.json', 'w', encoding='utf-8'), indent=2)
+          PY
+
+      - name: Salvar e publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add fundamentos.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git commit -m "Atualiza fundamentos"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
