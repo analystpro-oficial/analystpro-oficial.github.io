@@ -1,4 +1,4 @@
 {
-  "version": "1.9.13",
-  "releaseNotes": "Preço justo automático pelo arquivo fundamentos.json, atualizado todo dia pelo GitHub (corrige o bloqueio da Bolsai no navegador)."
+  "version": "1.9.14",
+  "releaseNotes": "Units como SAPR11 e TAEE11 voltam a ter preço justo quando os dados da Bolsai são coerentes."
 }
