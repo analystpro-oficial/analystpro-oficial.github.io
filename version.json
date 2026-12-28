@@ -1,4 +1,4 @@
 {
-  "version": "1.9.12",
-  "releaseNotes": "Preço justo automático: quando a Brapi não informa lucro e patrimônio por ação, o app busca na Bolsai (chave em Configurações)."
+  "version": "1.9.13",
+  "releaseNotes": "Preço justo automático pelo arquivo fundamentos.json, atualizado todo dia pelo GitHub (corrige o bloqueio da Bolsai no navegador)."
 }
