@@ -470,6 +470,10 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.12</div>
+          <p class="text-xs mt-1">Preço justo automático: quando a Brapi não informa lucro e patrimônio por ação, o app busca na Bolsai (chave em Configurações).</p>
+        </div>
+        <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
           <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.11</div>
           <p class="text-xs mt-1">Painel Reinvestir dividendos na Carteira e opção 'Paga com dividendos' na compra.</p>
         </div>
@@ -747,7 +751,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.11
+          Versão V1.9.12
         </span>
       </div>
 
@@ -793,7 +797,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.11</span>
+              <span id="badgeVersaoHeader">Versão V1.9.12</span>
             </button>
           </div>
         </div>
@@ -924,6 +928,17 @@
       </section>
 
       <section id="sec-carteira" class="bg-white dark:bg-darkcard p-6 rounded-lg shadow-sm border border-gray-100 dark:border-darkborder hidden transition-colors">
+        <details class="mb-4 p-3 rounded-lg border border-gray-200 dark:border-darkborder text-sm text-gray-700 dark:text-gray-200">
+          <summary class="font-bold cursor-pointer">Informar LPA e VPA (preço justo)</summary>
+          <p class="text-xs my-2">Copie o lucro por ação (LPA) e o valor patrimonial por ação (VPA) do relatório da empresa ou de um site confiável. Deixe os dois vazios e salve para apagar.</p>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="fundTicker" placeholder="Ação" class="p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm w-full" onchange="carregarFundamento()">
+            <input id="fundLpa" inputmode="decimal" placeholder="LPA" class="p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm w-full">
+            <input id="fundVpa" inputmode="decimal" placeholder="VPA" class="p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 text-gray-900 dark:text-white rounded-lg text-sm w-full">
+          </div>
+          <button onclick="salvarFundamento()" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Salvar</button>
+          <div id="fundLista" class="text-xs mt-2"></div>
+        </details>
         <div class="mb-6 p-4 rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-slate-900">
           <h4 class="font-bold text-gray-800 dark:text-white">Reinvestir dividendos</h4>
           <p id="reinvestInicio" class="text-xs text-gray-500 dark:text-gray-400 mb-2"></p>
@@ -1248,6 +1263,8 @@
             <i class="fa-solid fa-gear text-blue-600 dark:text-blue-400"></i> Configurações da API Brapi
           </h3>
           <div class="max-w-md">
+            <label for="bolsaiTokenInput" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Chave da Bolsai (preço justo automático)</label>
+            <input type="password" id="bolsaiTokenInput" placeholder="sk_..." onchange="salvarChaveBolsai(this)" class="w-full mb-4 p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 rounded-md text-sm">
             <label for="margemInput" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Margem acima do preço justo ainda considerada neutra (%)</label>
             <input type="number" id="margemInput" min="0" max="50" step="0.5" value="5" onchange="salvarMargem(this)" class="w-full mb-4 p-2 border border-gray-300 dark:border-darkborder bg-white dark:bg-slate-900 rounded-md text-sm">
             <label for="brapiTokenInput" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Token de Acesso da Brapi (brapi.dev)</label>
@@ -1396,7 +1413,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.11";
+    let VERSAO_ATUAL = "1.9.12";
 
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
@@ -1456,6 +1473,8 @@
           brapi_token: localStorage.getItem('brapi_token'),
           margem_seguranca: localStorage.getItem('margem_seguranca'),
           reinvest_inicio: localStorage.getItem('reinvest_inicio'),
+          bolsai_token: localStorage.getItem('bolsai_token'),
+          fundamentos_manuais: localStorage.getItem('fundamentos_manuais'),
           app_senha: localStorage.getItem('app_senha'),
           app_tema: localStorage.getItem('app_tema'),
           app_email_recuperacao: localStorage.getItem('app_email_recuperacao'),
@@ -1474,7 +1493,7 @@
         let restaurou = false;
         const chaves = [
           'carteira_ativos', 'dividendos_salvos', 'radar_personalizado',
-          'historico_cotacoes_anos', 'brapi_token', 'app_senha', 'margem_seguranca', 'reinvest_inicio',
+          'historico_cotacoes_anos', 'brapi_token', 'app_senha', 'margem_seguranca', 'reinvest_inicio', 'fundamentos_manuais', 'bolsai_token',
           'app_tema', 'app_email_recuperacao', 'emailjs_config'
         ];
         chaves.forEach(k => {
@@ -1804,6 +1823,55 @@
       return String(ticker).trim().toUpperCase().replace(/^([A-Z0-9]{4}\d{1,2})F$/, '$1');
     }
 
+    let avisoBolsai = 0;
+    async function buscarPrecoJustoBolsai(ticker) {
+      const chave = localStorage.getItem('bolsai_token');
+      if (!chave) return null;
+      const codigo = tickerB3(ticker);
+      let cache = {};
+      try { cache = JSON.parse(localStorage.getItem('fundamentos_bolsai')) || {}; } catch (e) {}
+      let dado = cache[codigo];
+      if (!dado || Date.now() - dado.em > 86400000) {
+        try {
+          const res = await fetch(`https://api.usebolsai.com/api/v1/fundamentals/${encodeURIComponent(codigo)}`, { headers: { 'X-API-Key': chave } });
+          if (res.status === 401 || res.status === 403) avisarBolsai('Bolsai: chave recusada. Confira em Configurações.');
+          else if (res.status === 429) avisarBolsai('Bolsai: limite diário atingido.');
+          if (!res.ok) return null;
+          const d = await res.json();
+          dado = { em: Date.now(), lpa: Number(d.lpa), vpa: Number(d.vpa), pl: Number(d.pl), pvp: Number(d.pvp), preco: Number(d.close_price) };
+          cache[codigo] = dado;
+          localStorage.setItem('fundamentos_bolsai', JSON.stringify(cache));
+        } catch (e) {
+          avisarBolsai('Não foi possível conectar à Bolsai.');
+          return null;
+        }
+      }
+      let { lpa, vpa } = dado;
+      // Units (final 11) juntam várias ações: só calcula se os valores por unit forem coerentes
+      if (codigo.endsWith('11')) {
+        const lpaUnit = dado.preco / dado.pl;
+        const fator = lpaUnit / lpa;
+        if (!(fator > 1.5 && fator < 10)) return null;
+        vpa = dado.preco / dado.pvp;
+        lpa = lpaUnit;
+      }
+      return lpa > 0 && vpa > 0 ? Math.sqrt(22.5 * lpa * vpa) : null;
+    }
+
+    function avisarBolsai(msg) {
+      if (Date.now() - avisoBolsai < 60000) return;
+      avisoBolsai = Date.now();
+      mostrarNotificacao(msg, 'aviso');
+    }
+
+    function salvarChaveBolsai(campo) {
+      localStorage.setItem('bolsai_token', campo.value.trim());
+      localStorage.removeItem('fundamentos_bolsai');
+      AnalystLocalDB.sincronizarSnapshotCompleto();
+      mostrarNotificacao('Chave da Bolsai salva!', 'sucesso');
+      atualizarCotacoesBrapi(false);
+    }
+
     function obterMargem() {
       const v = parseFloat(localStorage.getItem('margem_seguranca'));
       return v >= 0 && v <= 50 ? v : 5;
@@ -1820,6 +1888,53 @@
       AnalystLocalDB.sincronizarSnapshotCompleto();
       mostrarNotificacao('Margem salva!', 'sucesso');
       atualizarCotacoesBrapi(false);
+    }
+
+    function lerFundamentos() {
+      try { return JSON.parse(localStorage.getItem('fundamentos_manuais')) || {}; } catch (e) { return {}; }
+    }
+
+    function precoJustoManual(ticker) {
+      const f = lerFundamentos()[tickerB3(ticker)];
+      return f && f.lpa > 0 && f.vpa > 0 ? Math.sqrt(22.5 * f.lpa * f.vpa) : null;
+    }
+
+    function listarFundamentos() {
+      const lista = document.getElementById('fundLista');
+      lista.textContent = Object.entries(lerFundamentos())
+        .map(([t, f]) => `${t}: LPA ${f.lpa} · VPA ${f.vpa} (informado em ${f.data})`).join(' | ');
+    }
+
+    function carregarFundamento() {
+      const f = lerFundamentos()[tickerB3(document.getElementById('fundTicker').value)];
+      document.getElementById('fundLpa').value = f ? String(f.lpa).replace('.', ',') : '';
+      document.getElementById('fundVpa').value = f ? String(f.vpa).replace('.', ',') : '';
+    }
+
+    function salvarFundamento() {
+      const ticker = tickerB3(document.getElementById('fundTicker').value);
+      const texto = id => document.getElementById(id).value.trim();
+      const numero = t => Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+      if (!/^[A-Z0-9]{4}\d{1,2}$/.test(ticker)) return mostrarNotificacao('Informe o código da ação.', 'aviso');
+      const dados = lerFundamentos();
+      if (!texto('fundLpa') && !texto('fundVpa')) {
+        delete dados[ticker];
+      } else {
+        const lpa = numero(texto('fundLpa'));
+        const vpa = numero(texto('fundVpa'));
+        if (!(lpa > 0 && vpa > 0)) return mostrarNotificacao('LPA e VPA precisam ser maiores que zero.', 'aviso');
+        dados[ticker] = { lpa, vpa, data: obterDataHojeBR() };
+      }
+      localStorage.setItem('fundamentos_manuais', JSON.stringify(dados));
+      carteiraAtivos.filter(a => tickerB3(a.ticker) === ticker).forEach(a => {
+        a.precoJusto = precoJustoManual(ticker);
+        a.precoJustoEstimado = false;
+      });
+      salvarCarteira();
+      renderizarTabelaCarteira();
+      listarFundamentos();
+      mostrarNotificacao('Dados salvos!', 'sucesso');
+      if (localStorage.getItem('brapi_token')) atualizarCotacoesBrapi(false);
     }
 
     function salvarCarteira() {
@@ -1943,6 +2058,7 @@
       }
 
       document.getElementById('margemInput').value = obterMargem();
+      document.getElementById('bolsaiTokenInput').value = localStorage.getItem('bolsai_token') || '';
       const tokenSalvo = localStorage.getItem('brapi_token');
       if (tokenSalvo) {
         document.getElementById('brapiTokenInput').value = tokenSalvo;
@@ -3485,9 +3601,8 @@
               let precoJustoEstimado = false;
               if (ativo.eps && ativo.bookValue && ativo.eps > 0 && ativo.bookValue > 0) {
                 precoJusto = Math.sqrt(22.5 * ativo.eps * ativo.bookValue);
-              } else {
-                precoJusto = null;
               }
+              precoJusto = precoJustoManual(ticker) ?? precoJusto ?? await buscarPrecoJustoBolsai(ticker);
 
               const ativoCarteira = carteiraAtivos.find(a => a.ticker === ticker);
               if (ativoCarteira) {
@@ -3535,7 +3650,7 @@
         }
         if (celulaJusto && precoJusto === null) {
           celulaJusto.innerText = 'Sem dados';
-          celulaJusto.title = 'A Brapi não informou lucro e patrimônio por ação (positivos) para este ativo';
+          celulaJusto.title = 'Sem lucro e patrimônio por ação positivos para calcular este ativo';
         } else if (celulaJusto && precoJusto !== undefined && !isNaN(precoJusto)) {
           celulaJusto.innerText = `R$ ${precoJusto.toFixed(2).replace('.', ',')}` + (precoJustoEstimado ? ' *' : '');
           celulaJusto.title = precoJustoEstimado ? 'Estimativa (sem lucro/patrimônio por ação disponíveis para o cálculo de Graham)' : 'Calculado pela fórmula de Graham';
@@ -3580,6 +3695,7 @@
     }
 
     function renderizarReinvestimento() {
+      listarFundamentos();
       const caixa = document.getElementById('reinvestResumo');
       if (!caixa) return;
       let inicio = localStorage.getItem('reinvest_inicio');
@@ -3894,7 +4010,9 @@
         configuracoes: {
           brapiToken: localStorage.getItem('brapi_token') || '',
           margemSeguranca: obterMargem(),
+          bolsaiToken: localStorage.getItem('bolsai_token') || '',
           reinvestInicio: localStorage.getItem('reinvest_inicio') || '',
+          fundamentos: lerFundamentos(),
           emailRecuperacao: localStorage.getItem('app_email_recuperacao') || '',
           emailjs: emailjsConfig
         }
@@ -3977,6 +4095,14 @@
             localStorage.setItem('historico_cotacoes_anos', JSON.stringify(dados.historicoCotacoes));
           }
           if (dados && dados.configuracoes) {
+            if (dados.configuracoes.fundamentos) {
+              localStorage.setItem('fundamentos_manuais', JSON.stringify(dados.configuracoes.fundamentos));
+              listarFundamentos();
+            }
+            if (dados.configuracoes.bolsaiToken) {
+              localStorage.setItem('bolsai_token', dados.configuracoes.bolsaiToken);
+              document.getElementById('bolsaiTokenInput').value = dados.configuracoes.bolsaiToken;
+            }
             if (dados.configuracoes.reinvestInicio) {
               localStorage.setItem('reinvest_inicio', dados.configuracoes.reinvestInicio);
               recalcularTotais();
