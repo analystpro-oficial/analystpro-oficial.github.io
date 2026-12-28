@@ -470,6 +470,10 @@
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.14</div>
+          <p class="text-xs mt-1">Units como SAPR11 e TAEE11 voltam a ter preço justo quando os dados da Bolsai são coerentes.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
           <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.13</div>
           <p class="text-xs mt-1">Preço justo automático pelo arquivo fundamentos.json, atualizado todo dia pelo GitHub (corrige o bloqueio da Bolsai no navegador).</p>
         </div>
@@ -755,7 +759,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.13
+          Versão V1.9.14
         </span>
       </div>
 
@@ -801,7 +805,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.13</span>
+              <span id="badgeVersaoHeader">Versão V1.9.14</span>
             </button>
           </div>
         </div>
@@ -1415,7 +1419,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.13";
+    let VERSAO_ATUAL = "1.9.14";
 
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
@@ -1837,13 +1841,10 @@
       const dado = (await arquivoFundamentos)[codigo];
       if (!dado) return null;
       let lpa = Number(dado.lpa), vpa = Number(dado.vpa);
-      // Units (final 11) juntam várias ações: só calcula se os valores por unit forem coerentes
+      // Units (final 11): só calcula se LPA e VPA baterem com o preço da própria unit (P/L e P/VP)
       if (codigo.endsWith('11')) {
-        const lpaUnit = dado.preco / dado.pl;
-        const fator = lpaUnit / lpa;
-        if (!(fator > 1.5 && fator < 10)) return null;
-        vpa = dado.preco / dado.pvp;
-        lpa = lpaUnit;
+        const bate = (valor, multiplo) => Math.abs(dado.preco / multiplo / valor - 1) <= 0.1;
+        if (!(bate(lpa, dado.pl) && bate(vpa, dado.pvp))) return null;
       }
       return lpa > 0 && vpa > 0 ? Math.sqrt(22.5 * lpa * vpa) : null;
     }
