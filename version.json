@@ -1,4 +1,4 @@
 {
-  "version": "1.9.14",
-  "releaseNotes": "Units como SAPR11 e TAEE11 voltam a ter preço justo quando os dados da Bolsai são coerentes."
+  "version": "1.9.15",
+  "releaseNotes": "Celular: cartões da carteira compactos, resumo e radar em 2 colunas, botões maiores e avisos no topo."
 }
