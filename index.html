@@ -453,6 +453,36 @@
   /* A posição do menu depende do cabeçalho */
   @media (max-width: 767px) { header > div { position: relative; } header nav { margin: 0; } }
 </style>
+<style id="estiloCelular2">
+  @media (max-width: 767px) {
+    main { padding: 12px 10px !important; }
+    main > section { padding-left: 0; padding-right: 0; }
+    #sec-carteira, #sec-dividendos, #sec-oportunidades, #sec-analise, #sec-configuracoes { padding: 14px !important; }
+    /* Resumo do painel em 2 colunas */
+    #sec-dashboard > .grid:first-child { grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin-bottom: 12px !important; }
+    #sec-dashboard > .grid:first-child > div { padding: 12px !important; min-width: 0; }
+    #sec-dashboard > .grid:first-child .text-2xl { font-size: 1.15rem !important; line-height: 1.5rem; }
+    #sec-dashboard > div:not(:first-child) { padding: 14px !important; }
+    /* Botões da carteira em 2 colunas, fáceis de tocar */
+    #sec-carteira .flex.gap-2.flex-wrap { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; }
+    #sec-carteira .flex.gap-2.flex-wrap > * { justify-content: center; text-align: center; min-height: 44px; font-size: 13px; }
+    #sec-carteira .flex.gap-2.flex-wrap > input[type=file] { display: none; }
+    #sec-carteira div:has(> .flex.gap-2.flex-wrap) { width: 100%; }
+    /* Cartões compactos: nome em cima, valores em 2 colunas */
+    table.tabela-cartoes tbody tr { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 0 8px; }
+    .tabela-cartoes tbody td { flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 5px 12px !important; min-width: 0; }
+    .tabela-cartoes tbody td:first-child { grid-column: 1 / -1; flex-direction: row; align-items: center; font-size: 17px; border-bottom: 1px solid #94a3b833 !important; padding-bottom: 8px !important; }
+    .tabela-cartoes tbody td:first-child::before { content: none; }
+    .tabela-cartoes tbody td[colspan] { grid-column: 1 / -1; }
+    #tabelaAtivos td:last-child { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; align-items: center; gap: 28px; font-size: 18px; border-top: 1px solid #94a3b833 !important; }
+    #tabelaAtivos td:last-child::before { content: none; }
+    /* Radar em 2 colunas */
+    #gridRadar { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+    #gridRadar > div { padding: 10px !important; min-width: 0; font-size: 12px; }
+    /* Avisos no topo, sem cobrir o conteúdo de baixo */
+    #toastContainer { top: 8px !important; bottom: auto !important; }
+  }
+</style>
 </head>
 <body class="bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
 
@@ -469,6 +499,10 @@
         </button>
       </div>
       <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 max-h-72 overflow-y-auto">
+        <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
+          <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.15</div>
+          <p class="text-xs mt-1">Celular: cartões da carteira compactos, resumo e radar em 2 colunas, botões maiores e avisos no topo.</p>
+        </div>
         <div class="p-3 rounded-lg bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-800">
           <div class="font-bold text-blue-700 dark:text-blue-400">V1.9.14</div>
           <p class="text-xs mt-1">Units como SAPR11 e TAEE11 voltam a ter preço justo quando os dados da Bolsai são coerentes.</p>
@@ -759,7 +793,7 @@
           <i class="fa-solid fa-list-check"></i> Novidades
         </button>
         <span id="badgeVersaoLogin" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-gray-200 dark:border-slate-700 shadow-sm">
-          Versão V1.9.14
+          Versão V1.9.15
         </span>
       </div>
 
@@ -805,7 +839,7 @@
               <span>Brapi: Verificando...</span>
             </div>
             <button onclick="abrirModalChangelog()" class="flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm hover:bg-slate-700 transition cursor-pointer" title="Ver Notas da Versão">
-              <span id="badgeVersaoHeader">Versão V1.9.14</span>
+              <span id="badgeVersaoHeader">Versão V1.9.15</span>
             </button>
           </div>
         </div>
@@ -1419,7 +1453,7 @@
   </div>
 
   <script>
-    let VERSAO_ATUAL = "1.9.14";
+    let VERSAO_ATUAL = "1.9.15";
 
     const AnalystLocalDB = (() => {
       const DB_NAME = 'AnalystProLocalDB';
